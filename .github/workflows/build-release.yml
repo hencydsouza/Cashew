@@ -2,6 +2,7 @@ name: Build Release
 
 on:
   push:
+    branches: [main] # seeds the Gradle/Flutter caches: tag runs can only read caches saved on main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
