@@ -1,4 +1,6 @@
-<h1 align="center" style="font-size:28px; line-height:1"><b>Cashew</b></h1>
+<h1 align="center" style="font-size:28px; line-height:1"><b>Pecan</b></h1>
+
+<p align="center"><i>A fork of <a href="https://github.com/jameskokoska/Cashew">Cashew</a> by James Kokoska (GPL v3). Rebranded — original credit retained.</i></p>
 
 
 <div align="center">
@@ -41,7 +43,7 @@
 
 <br />
 
-Cashew is a full-fledged, feature-rich application designed to empower users in managing their finances effectively. Built using Flutter - with Drift's SQL package, and Firebase - this app offers a seamless and intuitive user experience across various devices. Development started in September 2021.
+Pecan is a full-fledged, feature-rich application designed to empower users in managing their finances effectively. Built using Flutter - with Drift's SQL package, and Firebase - this app offers a seamless and intuitive user experience across various devices. Development started in September 2021 as Cashew.
 
 ---
 
