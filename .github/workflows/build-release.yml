@@ -2,12 +2,16 @@ name: Build Release
 
 on:
   push:
+    branches: [main] # seeds the Gradle/Flutter caches: tag runs can only read caches saved on main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g -Dorg.gradle.parallel=true -Dorg.gradle.caching=true
 
 jobs:
   build:
@@ -19,12 +23,14 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: gradle # wrapper dist + dependency jars; biggest cold-start cost
 
       # Pinned: the project's dependencies and Gradle 7.5 / AGP 7.3.1 build chain target this Flutter.
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.19.6'
           channel: stable
+          cache: true # Flutter SDK + pub cache
 
       - name: Set up release signing
         env:
