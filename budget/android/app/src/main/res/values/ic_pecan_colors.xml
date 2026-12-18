@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="ic_bg_terracotta">#C8553D</color>
+  <color name="ic_bg_orange">#C96A1B</color>
+  <color name="ic_bg_olive">#76892A</color>
+  <color name="ic_bg_green">#2E8B57</color>
+  <color name="ic_bg_teal">#1F8A8A</color>
+  <color name="ic_bg_sky">#1F7FB3</color>
+  <color name="ic_bg_blue">#2F6FDE</color>
+  <color name="ic_bg_indigo">#4B52D6</color>
+  <color name="ic_bg_violet">#7E4FD0</color>
+  <color name="ic_bg_magenta">#B83C9E</color>
+  <color name="ic_bg_rose">#D1446F</color>
+  <color name="ic_bg_red">#C62F3E</color>
+  <color name="ic_bg_slate">#4A5A6A</color>
+</resources>

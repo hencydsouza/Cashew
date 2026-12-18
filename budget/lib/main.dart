@@ -6,6 +6,7 @@ import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/iconObjects.dart';
 import 'package:budget/struct/keyboardIntents.dart';
 import 'package:budget/struct/logging.dart';
+import 'package:budget/struct/launcherIcon.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/initializeBiometrics.dart';
@@ -163,6 +164,7 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     print("Rebuilt Material App");
+    WidgetsBinding.instance.addPostFrameCallback((_) => syncLauncherIcon());
     return MaterialApp(
       showPerformanceOverlay: kProfileMode,
       localizationsDelegates: context.localizationDelegates,
