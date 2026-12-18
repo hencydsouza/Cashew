@@ -76,7 +76,7 @@ Before anything is sent, a local filter keeps only payment-looking messages (cur
 ### AI call
 - Any OpenAI-compatible endpoint: `POST {baseUrl}/chat/completions`, JSON output requested, one message per call, bounded timeout, sequential processing with a per-run cap.
 - Input: the message text, sender, received time, the user's category list with ids, wallet names, and a few learned examples.
-- Output fields: is it a payment, amount, currency, direction (expense or income), title, merchant, category id from the supplied list, account hint (such as last 4 digits), date, reference id if present, confidence.
+- Output fields: is it a payment, amount, currency, direction (expense or income), title, merchant, category id from the supplied list, wallet id from the supplied list (or none), account hint (such as last 4 digits or the words UPI, card, cash), date, reference id if present, confidence.
 - Failures leave the message queued for retry with a visible status. They never drop it.
 
 ### Configuration
@@ -118,6 +118,7 @@ These came out of the design review and are my decisions, not the owner's.
 
 ## Owner decisions and defaults
 
+- **Payment mode is the wallet (account).** There is no separate payment-mode field and no schema change for it. The user keeps accounts such as "HDFC UPI", "SBI Credit Card", "Cash", and the AI picks the account from the user's wallet list, using cues in the message (UPI, card ending digits, ATM or cash, net banking). If nothing matches, the suggestion falls back to the selected wallet and shows it on the card so the user can change it. (Owner decision.) A quick "create this account" action from a suggestion is left to the builder and is not required for the first version.
 - **Sources:** SMS and email, and any source feeding the same suggestions, de-duplicated by id. (Owner decision.)
 - **Notification-only payments while the app is closed** are missed in the first version, because the notification listener only delivers while the app is alive. Bank SMS and email are caught on the next open. The pipeline accepts records from any source, so an always-on native receiver can be added later. (My default, owner may change.)
 - **Endpoint URL:** HTTPS is required, except plain `http://` is allowed for private or local addresses (home-network self-hosting) with a visible warning. That needs a cleartext network setting in the app. (My default, owner may change.)
