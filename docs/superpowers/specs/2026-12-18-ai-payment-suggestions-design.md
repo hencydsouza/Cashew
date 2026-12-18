@@ -1,6 +1,8 @@
 # AI payment suggestions from SMS and notifications
 
-Status: draft for approval. Date: 2026-12-18. Platform: Android only.
+Status: design approved by the owner ("fine fine"), not yet planned or built. Date: 2026-12-18. Platform: Android only.
+
+Depends on the shared AI layer in `2026-12-18-ai-foundation-design.md`: the OpenAI-compatible client, the AI settings screen and the secure key storage described under "AI call" and "Configuration" below are built once there and used here.
 
 ## Intent and why
 
