@@ -31,7 +31,6 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "selectedSubscriptionType": 0,
     "accentColor": toHexString(Color(0xFF1B447A)),
     "accentSystemColor": await systemColorByDefault(),
-    "launcherIcon": "terracotta", // last launcher-icon alias applied, see launcherIcon.dart
     "widgetOpacity": 1,
     "widgetTheme": "system", //system, light, dark
     "nonCompactTransactions":

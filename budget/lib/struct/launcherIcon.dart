@@ -40,22 +40,20 @@ String launcherIconForColor(Color color) {
   return best;
 }
 
-/// Switches the launcher icon to the variant nearest the app accent color. Android only; cheap no-op when unchanged.
+/// Switches the launcher icon to the variant nearest the app accent color. Android only.
+/// The OS alias state is the source of truth (not a saved setting, which backups could restore out of sync),
+/// so this runs once per process and MainActivity only toggles aliases that actually differ.
 Future<void> syncLauncherIcon() async {
-  if (getPlatform() != PlatformOS.isAndroid) return;
+  if (getPlatform(ignoreEmulation: true) != PlatformOS.isAndroid) return;
   try {
     final String? hex = appStateSettings["accentColor"];
     if (hex == null) return;
     final name = launcherIconForColor(HexColor(hex));
-    if (name == _lastApplied || name == appStateSettings["launcherIcon"]) {
-      _lastApplied = name;
-      return;
-    }
+    if (name == _lastApplied) return;
     _lastApplied = name;
     await _channel.invokeMethod("setIcon", {"name": name});
-    await updateSettings("launcherIcon", name, updateGlobalState: false);
-    print("[launcher icon] switched to $name");
+    print("[launcher icon] $name");
   } catch (e) {
-    print("[launcher icon] failed: $e");
+    print("[launcher icon] failed: " + e.toString());
   }
 }

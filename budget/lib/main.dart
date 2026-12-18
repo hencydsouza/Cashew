@@ -113,6 +113,8 @@ void main() async {
   });
 }
 
+// Deliberately plain Material (no PageFramework/TextFont): this runs when startup failed, before settings,
+// theme or localization exist, so the house widgets that depend on them cannot be used.
 class StartupErrorScreen extends StatelessWidget {
   final Object error;
   final StackTrace stack;
@@ -127,7 +129,7 @@ class StartupErrorScreen extends StatelessWidget {
       home: Scaffold(
         body: SafeArea(
           child: SingleChildScrollView(
-            padding: EdgeInsets.all(16),
+            padding: EdgeInsetsDirectional.all(16),
             child: SelectableText(text, style: TextStyle(fontSize: 12)),
           ),
         ),
