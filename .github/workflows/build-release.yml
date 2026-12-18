@@ -28,7 +28,7 @@ jobs:
       # Pinned: the project's dependencies and Gradle 7.5 / AGP 7.3.1 build chain target this Flutter.
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.27.4'
           channel: stable
           cache: true # Flutter SDK + pub cache
 
