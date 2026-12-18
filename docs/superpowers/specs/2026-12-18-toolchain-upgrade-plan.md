@@ -1,6 +1,21 @@
 # Toolchain upgrade plan (staged)
 
-Status: plan written, first rung next. Date: 2026-12-18.
+Status: rung 1 (Flutter 3.24.5) done and released as `v5.4.4-pecan.11` (build 5.4.4+426); owner phone smoke test of that release pending. Next: rung 2 (3.27.4). Date: 2026-12-18.
+
+## Rung log
+
+### Rung 1: Flutter 3.19.6 to 3.24.5 (Dart 3.5), done
+Android toolchain unchanged (Gradle 7.5, AGP 7.3.1, Kotlin 1.9.0, Java 17). Needed:
+- `intl` ^0.19.0 (pinned by `flutter_localizations` from 3.22).
+- `carousel_slider` ^5.1.2 (Flutter 3.24 added its own `CarouselController`).
+- `device_preview` ^1.2.0 (old one used removed theme APIs).
+- `home_widget` 0.7.x (0.5 broke on a new Flutter API; 0.8+ needs compileSdk 35; 0.9+ pulls `androidx.work` 2.11 which needs AGP 8.6).
+- `dependency_overrides: win32 '>=5.5.4 <5.11.0'` (win32 5.0.x used a type removed in Dart 3.5; 5.11+ needs Dart 3.7).
+- `android/build.gradle`: every plugin module compiled against SDK 34 (release build of `flutter_charset_detector_android` failed on `android:attr/lStar`).
+- Analyzer: no errors, 287 deprecation warnings and infos. CI pin changed to 3.24.5.
+- Verified: debug and signed release build locally under the gg lock, CI build from the tag. Not yet verified: runtime behavior on the phone.
+
+Lessons for later rungs: raising the Android Gradle plugin is its own change, so keep it separate from Flutter bumps. Probe candidate package versions against the target Dart version before choosing them (`pub.dev/api/packages/<name>` lists each version's SDK range).
 
 ## Why
 

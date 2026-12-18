@@ -25,7 +25,7 @@ A feature usually touches several: for example a new setting with UI needs `peca
 
 ## Rules that are easy to break
 
-- Run `flutter`/`dart` from `budget/`. Use Flutter 3.19.6 only (the dependency set and Gradle/AGP/Kotlin chain are pinned to it).
+- Run `flutter`/`dart` from `budget/`. Use Flutter 3.24.5 only for now (the dependency set and the Gradle/AGP/Kotlin chain are pinned to it). The toolchain is being upgraded in steps, see `docs/superpowers/specs/2026-12-18-toolchain-upgrade-plan.md`. Locally the SDK is `~/flutter-3.24.5`, a separate git worktree of `~/flutter`.
 - Local builds, analyze and tests are heavy: run them through `~/.claude/bin/gg-test-lock.sh <agent-name> <command>` and one at a time.
 - Every shipped commit bumps the `+N` in `budget/pubspec.yaml`. A release is the tag `v<versionName>-pecan.<N>` on the merge commit on `main`.
 - Never commit `budget/android/key.properties` or a keystore.

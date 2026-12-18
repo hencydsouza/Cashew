@@ -30,7 +30,7 @@ Two planned features need an AI model: payment suggestions (turn an SMS, notific
 
 ## Package research (2026-12-18)
 
-"Works here" means the newest version whose Dart/Flutter requirement fits Flutter 3.19.6 (Dart 3.3). Facts are from pub.dev metadata. Source code was not yet read, so API details (custom base URL, tool calling, streaming) must be confirmed before choosing.
+"Works here" means the newest version whose Dart/Flutter requirement fits Flutter 3.19.6 (Dart 3.3). The app is now on 3.24.5 (Dart 3.5), which widens the options slightly; re-probe against the current Dart before choosing. Facts are from pub.dev metadata. Source code was not yet read, so API details (custom base URL, tool calling, streaming) must be confirmed before choosing.
 
 | Package | Works here | Notes |
 |---|---|---|
