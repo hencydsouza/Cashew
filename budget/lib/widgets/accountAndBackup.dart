@@ -177,11 +177,12 @@ Future<bool> signInGoogle(
     openSnackbar(
       SnackbarMessage(
         title: "sign-in-error".tr(),
-        description: "sign-in-error-description".tr(),
+        // include the real error (e.g. PlatformException sign_in_failed / ApiException: 10) so it can be diagnosed from a screenshot
+        description: "${"sign-in-error-description".tr()}\n$e",
         icon: appStateSettings["outlinedIcons"]
             ? Icons.error_outlined
             : Icons.error_rounded,
-        timeout: Duration(milliseconds: 3400),
+        timeout: Duration(milliseconds: 9000),
         onTap: () => signInGoogle(
           context: context,
           drivePermissionsAttachments: drivePermissionsAttachments,
