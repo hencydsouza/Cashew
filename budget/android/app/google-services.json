@@ -12,7 +12,20 @@
           "package_name": "com.budget.tracker_app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "422293721848-qstrdqd7io54v0rpa4jjknlefp48fk0s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.budget.tracker_app",
+            "certificate_hash": "5d242c157e56d22121425a7718b0a98f4522792a"
+          }
+        },
+        {
+          "client_id": "422293721848-5uu1poedkndl7ic520r5i508bcnq1199.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDXNYMPsat94OyHwT2-BnV3rnWY2yZ05aY"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "422293721848-5uu1poedkndl7ic520r5i508bcnq1199.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
