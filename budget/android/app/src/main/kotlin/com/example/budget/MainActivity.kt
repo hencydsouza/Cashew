@@ -7,7 +7,16 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity: FlutterFragmentActivity() {
+    private val defaultIcon = "terracotta" // enabled="true" in AndroidManifest.xml
     private val icons = listOf("terracotta", "orange", "olive", "green", "teal", "sky", "blue", "indigo", "violet", "magenta", "rose", "red", "slate")
+
+    private fun comp(n: String) = ComponentName(this, "com.budget.tracker_app.Icon" + n.replaceFirstChar { it.uppercase() })
+
+    private fun isEnabled(n: String): Boolean = when (packageManager.getComponentEnabledSetting(comp(n))) {
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+        PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
+        else -> n == defaultIcon
+    }
 
     // Launcher icons are activity-aliases (one per accent hue); enable the chosen one, disable the rest.
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -17,11 +26,17 @@ class MainActivity: FlutterFragmentActivity() {
             val name = call.argument<String>("name")
             if (name == null || !icons.contains(name)) { result.error("bad-name", "unknown icon", name); return@setMethodCallHandler }
             try {
-                val pm = packageManager
-                fun comp(n: String) = ComponentName(this, "com.budget.tracker_app.Icon" + n.replaceFirstChar { it.uppercase() })
-                pm.setComponentEnabledSetting(comp(name), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-                icons.filter { it != name }.forEach {
-                    pm.setComponentEnabledSetting(comp(it), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+                // only touch aliases whose state differs (a no-op call must not make the launcher refresh);
+                // enable the target first so there is never a moment without a launcher entry
+                (listOf(name) + icons.filter { it != name }).forEach { n ->
+                    val want = n == name
+                    if (isEnabled(n) != want) {
+                        packageManager.setComponentEnabledSetting(
+                            comp(n),
+                            if (want) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                            PackageManager.DONT_KILL_APP
+                        )
+                    }
                 }
                 result.success(true)
             } catch (e: Exception) { result.error("failed", e.toString(), null) }
