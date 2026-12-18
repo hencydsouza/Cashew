@@ -62,9 +62,12 @@ The owner chose C first, and A only if C is not viable.
 ## Design (decisions as made)
 
 ### Sources
+The pipeline is source-agnostic: every source hands the same record to it (source, source message id, sender, text, received time), and every record ends as a suggestion. The owner's rule: read messages from any source and make a suggestion, never a duplicate.
 - **SMS inbox catch-up** is the backbone: on app start and resume, read inbox messages newer than the last scan timestamp, with a cooldown so it does not run on every resume. First enable runs a backfill over a user-visible window.
-- **Live SMS** via the plugin's incoming listener while the app is running, feeding the same pipeline.
-- **Notifications** via the existing notification listener, feeding the same pipeline. This catches GPay's "Paid" notification.
+- **Live SMS** via the plugin's incoming listener while the app is running.
+- **Notifications** via the existing notification listener (GPay, bank apps, the SMS app).
+- **Email (Gmail)** via the existing Gmail client and sign-in: read-only access, scanning recent emails for bank alert mails. The suggestions flow does not mark mail read or change the mailbox. The existing template email scanner stays as it is for users who do not enable AI suggestions. When AI suggestions are on, email goes through suggestions and the old auto-add is not used.
+- **Each source avoids re-reading the same message** with its own id (SMS row id plus date, Gmail message id, notification key). Across sources, the payment's reference id (UPI reference number, when present in the text) is the main dedupe key.
 - Permissions requested only on opt-in: `READ_SMS` and `RECEIVE_SMS`. The plugin's added `ACCESS_COARSE_LOCATION` is removed in the app manifest. The feature is off by default.
 
 ### Local prefilter (privacy)
@@ -113,12 +116,12 @@ These came out of the design review and are my decisions, not the owner's.
 - **Dedupe.** When two sources collapse, the richer one wins (the one with a reference id and payee), keeping the earliest time. Without a reference id, two suggestions collapse when amount and direction match within 5 minutes and the payee text does not clearly differ. Otherwise both are kept and marked "possible duplicate". The same rules decide the "possible duplicate of an existing transaction" flag.
 - **What is sent** to the endpoint is the message text plus the user's category names, wallet names and learned examples. The settings note lists all of these.
 
-## Open questions for the owner
+## Owner decisions and defaults
 
-1. Notification-only payments (GPay with no bank SMS) are missed while the app is not running, because the notification listener only delivers while the app is alive. Accept that for the first version (bank SMS catch-up covers most payments), or build the native always-on receiver (approach B) now?
-2. Allow plain `http://` endpoints (for a self-hosted server on the home network), with a warning and only for private addresses, or HTTPS only? Allowing http needs a cleartext network setting in the app.
-3. Add Gmail bank alert emails as a source in the first version through the same AI pipeline, and should the existing email scanner switch from auto-add to suggestions?
-4. Phone brand and Android version (Android 13+ makes sideloaded apps unlock SMS and notification access by hand under "restricted settings", and some brands limit background work).
+- **Sources:** SMS and email, and any source feeding the same suggestions, de-duplicated by id. (Owner decision.)
+- **Notification-only payments while the app is closed** are missed in the first version, because the notification listener only delivers while the app is alive. Bank SMS and email are caught on the next open. The pipeline accepts records from any source, so an always-on native receiver can be added later. (My default, owner may change.)
+- **Endpoint URL:** HTTPS is required, except plain `http://` is allowed for private or local addresses (home-network self-hosting) with a visible warning. That needs a cleartext network setting in the app. (My default, owner may change.)
+- **Phone brand and Android version** are needed at device-test time, because Android 13+ makes sideloaded apps unlock SMS and notification access by hand ("restricted settings") and some brands limit background work. Not a design blocker.
 
 ## Left to the builder
 
