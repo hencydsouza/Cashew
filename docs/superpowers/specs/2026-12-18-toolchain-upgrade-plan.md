@@ -1,8 +1,11 @@
 # Toolchain upgrade plan (staged)
 
-Status: rung 1 (Flutter 3.24.5) done and released as `v5.4.4-pecan.11` (build 5.4.4+426); owner phone smoke test of that release pending. Next: rung 2 (3.27.4). Date: 2026-12-18.
+Status: rung 1 (Flutter 3.24.5) released as `v5.4.4-pecan.11` (build 5.4.4+426). Rung 2 (3.27.4, build 5.4.4+427) built and signed, in a draft PR awaiting the owner's phone test. Next: rung 3 (3.29.3). Date: 2026-12-18.
 
 ## Rung log
+
+### Rung 2: Flutter 3.24.5 to 3.27.4 (Dart 3.6), built, awaiting phone test
+Android toolchain still unchanged. Only one thing broke: Flutter 3.27 removed `hashValues`, used by `flutter_sticky_header` 0.6.5 and its dependency `value_layout_builder` 0.3.1. Fix: `flutter_sticky_header` ^0.7.0 (pulls `value_layout_builder` 0.4.0). Analyzer: no errors, 630 warnings and infos. Debug and signed release builds pass locally; build 5.4.4+427; CI pin 3.27.4.
 
 ### Rung 1: Flutter 3.19.6 to 3.24.5 (Dart 3.5), done
 Android toolchain unchanged (Gradle 7.5, AGP 7.3.1, Kotlin 1.9.0, Java 17). Needed:
