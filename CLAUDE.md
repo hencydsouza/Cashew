@@ -20,6 +20,7 @@ Before building or changing a feature, load the matching `pecan-*` skill from `.
 | Version bump, tag, CI, toolchain | `pecan-release-ci` |
 | App icon, accent palette, launcher aliases | `pecan-launcher-icon-aliases` |
 | Firebase config, Pro gating, package names, lint/tests | `pecan-fork-gotchas` |
+| Anything that calls an AI model, an AI tool, or shows chat answers | `pecan-ai-layer` |
 
 A feature usually touches several: for example a new setting with UI needs `pecan-settings-state`, `pecan-ui-primitives` and `pecan-localization`. If you find the code and a skill disagree, fix whichever is wrong in the same change.
 
