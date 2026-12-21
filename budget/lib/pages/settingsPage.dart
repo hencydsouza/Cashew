@@ -1,6 +1,7 @@
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
+import 'package:budget/pages/aiSettingsPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/budgetsListPage.dart';
@@ -596,6 +597,15 @@ class SettingsPageContent extends StatelessWidget {
           icon: appStateSettings["outlinedIcons"]
               ? Icons.summarize_outlined
               : Icons.summarize_rounded,
+        ),
+
+        SettingsContainerOpenPage(
+          openPage: AiSettingsPage(),
+          title: "ai-assistant".tr(),
+          description: "ai-assistant-description".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.auto_awesome_outlined
+              : Icons.auto_awesome_rounded,
         ),
 
         SettingsContainerOpenPage(

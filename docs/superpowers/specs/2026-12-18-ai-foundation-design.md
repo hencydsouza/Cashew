@@ -1,6 +1,6 @@
 # AI foundation (shared layer)
 
-Status: draft. Date: 2026-12-18. Platform: Android first.
+Status: first version built (not yet phone-tested). Date: 2026-12-21. Platform: Android first.
 
 ## Intent and why
 
@@ -61,3 +61,14 @@ Exact client API, retry numbers, log size and retention, redaction rules, settin
 
 - Is the activity log stored in the database (backed up) or kept in memory and a local file only? Default: local file, not backed up.
 - Allow plain `http://` for private addresses (default in the suggestions doc: yes, with a warning).
+
+## Decisions made while building (2026-12-21)
+
+- **Client:** plain `http` (already in the lockfile, now a direct dependency), not `dart_openai`. Custom base URL, JSON-schema output, tool calls, retries and SSE streaming are about 250 lines in `lib/struct/aiClient.dart` and need no extra baggage. Streaming yields text only; use `aiChat()` when tools are needed.
+- **Key storage:** `flutter_secure_storage` 9.2.x (Android encrypted shared preferences). 10.x also fits Dart 3.6 but was not probed against the pinned Gradle chain.
+- **Activity log:** a capped local file (`aiActivityLog.json`, 200 entries) in the app support directory, not in the database, so Drive backups never carry it. Headers are never logged and the API key is redacted from payloads.
+- **Plain `http://`:** allowed; the settings screen shows a warning while the URL starts with `http://`.
+- **Switches:** master `aiEnabled` plus `aiAllowSuggestions` and `aiAllowChat`, all off by default. `aiFeatureAllowed(feature)` is checked inside `aiChat()`/`aiChatStream()`, so a consumer cannot skip it.
+- **Tools:** `lib/struct/aiTools.dart` has the registry and the runner only. The read-only tools themselves belong to the chat feature.
+- **Verified:** 10 unit tests with a mocked HTTP client (`test/aiClient_test.dart`), analyzer clean on the new files, debug build compiles with the new plugin. Not verified: a real server, the settings screen on a device.
+

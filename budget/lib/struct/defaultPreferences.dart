@@ -177,6 +177,12 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "logging": false,
     "sharedBudgets": false,
     "emailScanning": false,
+    // AI (the API key is in secure storage, not here, because settings are backed up)
+    "aiEnabled": false,
+    "aiBaseUrl": "https://api.openai.com/v1",
+    "aiModel": "",
+    "aiAllowSuggestions": false,
+    "aiAllowChat": false,
     "emailScanningPullToRefresh": false,
     "incognitoKeyboard": false,
     // the key is the budgetPk (in String!)
