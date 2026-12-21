@@ -1212,5 +1212,21 @@
   "ai-request-error": "The server did not accept the request.",
   "ai-timeout": "The server took too long to answer.",
   "ai-network-error": "Could not reach the server.",
-  "ai-bad-response": "The server sent a reply that could not be read."
+  "ai-bad-response": "The server sent a reply that could not be read.",
+  "ai-chat": "Ask AI",
+  "ai-chat-description": "Ask questions about your spending",
+  "ai-chat-input-hint": "Ask about your money",
+  "ai-chat-thinking": "Thinking\u2026",
+  "ai-chat-empty-title": "Ask anything about your money",
+  "ai-chat-empty-description": "The AI looks things up in your data to answer. It can only read, never change anything. This chat is not saved.",
+  "ai-chat-empty-answer": "The AI did not give an answer. Try asking again.",
+  "ai-chat-suggestion-1": "How much did I spend this month?",
+  "ai-chat-suggestion-2": "What are my biggest expenses this month?",
+  "ai-chat-suggestion-3": "How much money do I have in each account?",
+  "ai-chat-tool-spending_summary": "Checked spending totals",
+  "ai-chat-tool-list_transactions": "Looked up transactions",
+  "ai-chat-tool-wallet_balances": "Checked account balances",
+  "ai-chat-tool-budget_status": "Checked your budgets",
+  "ai-chat-tool-upcoming_payments": "Looked at upcoming payments",
+  "ai-chat-tool-goals_and_loans": "Checked goals and loans"
 }

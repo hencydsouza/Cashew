@@ -41,7 +41,10 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:budget/widgets/countNumber.dart';
 import 'package:budget/struct/currencyFunctions.dart';
+import 'package:budget/struct/financeRules.dart';
 import 'package:sliver_tools/sliver_tools.dart';
+
+export 'package:budget/struct/financeRules.dart' show determineBudgetPolarity;
 
 class BudgetPage extends StatelessWidget {
   const BudgetPage({
@@ -1444,13 +1447,5 @@ String getBudgetOverSpentText(bool isIncome) {
     return (appStateSettings["showTotalSpentForBudget"]
         ? " " + "saved-amount-of".tr() + " "
         : " " + "over-saved-amount-of".tr() + " ");
-  }
-}
-
-int determineBudgetPolarity(Budget budget) {
-  if (budget.income == true) {
-    return 1;
-  } else {
-    return -1;
   }
 }
