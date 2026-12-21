@@ -13,3 +13,4 @@ description: "Covers the house UI building blocks in Pecan (PageFramework, pushR
 - **New widget constructors use `({super.key, ...})`** (329 vs 150 for the older `Key? key` form). `WillPopScope` is used today but deprecated.
 - **If `initState` needs `context`**, defer with `Future.delayed(Duration.zero, () async {...})` (`pages/addBudgetPage.dart:363`).
 - **Wrap async user actions** in `openLoadingPopupTryCatch(() async {...})` rather than hand-rolled loading flags (`widgets/openPopup.dart:486`).
+- **A page that needs a pinned bottom bar** (the AI chat composer) uses `PageFramework(bodyBuilder: (scrollController, physics, sliverAppBar) => Column(...))` with `resizeToAvoidBottomInset: true`, keeping the framework's app bar (`pages/aiChatPage.dart`, `walletDetailsPage.dart`).
