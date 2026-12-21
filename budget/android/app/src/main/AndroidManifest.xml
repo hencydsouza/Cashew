@@ -28,8 +28,12 @@
       <data android:mimeType="*/*" />
     </intent>
   </queries>
+    <!-- usesCleartextTraffic: the AI settings accept a plain http:// server address (for a
+         self-hosted model on the user's own network); Android blocks that unless this is set.
+         Everything else the app calls uses https. The settings screen warns on http://. -->
     <application
         android:requestLegacyExternalStorage="true"
+        android:usesCleartextTraffic="true"
         android:label="Pecan"
         android:icon="@mipmap/ic_launcher">
         <!-- Use the new rendering engine Impeller (experimental) -->
