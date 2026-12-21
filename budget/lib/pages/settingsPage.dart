@@ -1,7 +1,9 @@
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
+import 'package:budget/pages/aiChatPage.dart';
 import 'package:budget/pages/aiSettingsPage.dart';
+import 'package:budget/struct/aiConfig.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/budgetsListPage.dart';
@@ -169,6 +171,25 @@ class MorePages extends StatelessWidget {
                     description: appStateSettings["showExtraInfoText"] == false
                         ? null
                         : "all-spending-description".tr(),
+                    isOutlined: true,
+                    isWideOutlined: true,
+                  ),
+                ),
+              ],
+            ),
+          if (aiFeatureAllowed("chat"))
+            Row(
+              children: [
+                Expanded(
+                  child: SettingsContainerOpenPage(
+                    openPage: AiChatPage(),
+                    title: "ai-chat".tr(),
+                    description: appStateSettings["showExtraInfoText"] == false
+                        ? null
+                        : "ai-chat-description".tr(),
+                    icon: appStateSettings["outlinedIcons"]
+                        ? Icons.auto_awesome_outlined
+                        : Icons.auto_awesome_rounded,
                     isOutlined: true,
                     isWideOutlined: true,
                   ),

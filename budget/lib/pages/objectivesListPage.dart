@@ -1,10 +1,10 @@
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/struct/financeRules.dart';
 import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/objectivePage.dart';
-import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/randomConstants.dart';
 import 'package:budget/struct/settings.dart';
@@ -24,21 +24,8 @@ import 'package:flutter/material.dart'
 import 'package:provider/provider.dart';
 import 'addButton.dart';
 
-// This defines what a difference only loan can be
-bool getIsDifferenceOnlyLoan(Objective objective) {
-  return objective.amount == -1 &&
-      objective.type == ObjectiveType.loan &&
-      appStateSettings["longTermLoansDifferenceFeature"] == true;
-}
-
-// negative to collect / you are owed
-// positive to pay back / you owe
-double getDifferenceOfLoan(
-    Objective objective, double totalAmount, double objectiveAmount) {
-  return objective.income
-      ? totalAmount - objectiveAmount
-      : objectiveAmount - totalAmount;
-}
+export 'package:budget/struct/financeRules.dart'
+    show getIsDifferenceOnlyLoan, getDifferenceOfLoan;
 
 class ObjectivesListPage extends StatefulWidget {
   const ObjectivesListPage({required this.backButton, Key? key})
@@ -1018,55 +1005,26 @@ class WatchTotalAndAmountOfObjective extends StatelessWidget {
             stream: database.watchTotalAmountObjectiveLoan(
                 Provider.of<AllWallets>(context, listen: true), objective),
             builder: (context, snapshotAmount) {
-              double objectiveAmount = (snapshotAmount.data ?? 0);
-              if (getIsDifferenceOnlyLoan(objective) == false) {
-                double objectiveAmountConverted = objective.amount *
-                    amountRatioToPrimaryCurrency(
-                      Provider.of<AllWallets>(context),
-                      Provider.of<AllWallets>(context)
-                          .indexedByPk[objective.walletFk]
-                          ?.currency,
-                    );
-                objectiveAmount = objectiveAmount +
-                    (objectiveAmountConverted * (objective.income ? -1 : 1));
-              }
-              double totalAmount =
-                  ((snapshot.data ?? 0) - (snapshotAmount.data ?? 0)) * -1;
-              double percentageTowardsGoal =
-                  objectiveAmount == 0 ? 0 : totalAmount / objectiveAmount;
-              percentageTowardsGoal = absoluteZero(percentageTowardsGoal);
-              if (getIsDifferenceOnlyLoan(objective)) {
-                int numberDecimals = Provider.of<AllWallets>(context)
-                        .indexedByPk[appStateSettings["selectedWalletPk"]]
-                        ?.decimals ??
-                    2;
-                if ((double.tryParse(getDifferenceOfLoan(
-                                objective, totalAmount, objectiveAmount)
-                            .abs()
-                            .toStringAsFixed(numberDecimals)) ==
-                        0) &&
-                    snapshot.hasData &&
-                    snapshotAmount.hasData)
-                  percentageTowardsGoal = 1;
-                else
-                  percentageTowardsGoal = 0;
-              }
+              final progress = calculateObjectiveProgress(
+                objective: objective,
+                allWallets: Provider.of<AllWallets>(context),
+                towardsObjective: snapshot.data,
+                loanAmount: snapshotAmount.data,
+                hasData: snapshot.hasData && snapshotAmount.hasData,
+              );
               return builder(
-                  objectiveAmount * (objective.income ? -1 : 1),
-                  totalAmount * (objective.income ? -1 : 1),
-                  percentageTowardsGoal);
+                  progress.amount, progress.total, progress.percentage);
             },
           );
-        } else {
-          double objectiveAmount = objectiveAmountToPrimaryCurrency(
-              Provider.of<AllWallets>(context, listen: true), objective);
-          double totalAmount = snapshot.data ?? 0;
-          if (objective.income == false) totalAmount = totalAmount * -1;
-          double percentageTowardsGoal =
-              objectiveAmount == 0 ? 0 : totalAmount / objectiveAmount;
-          percentageTowardsGoal = absoluteZero(percentageTowardsGoal);
-          return builder(objectiveAmount, totalAmount, percentageTowardsGoal);
         }
+        final progress = calculateObjectiveProgress(
+          objective: objective,
+          allWallets: Provider.of<AllWallets>(context, listen: true),
+          towardsObjective: snapshot.data,
+          loanAmount: null,
+          hasData: snapshot.hasData,
+        );
+        return builder(progress.amount, progress.total, progress.percentage);
       },
     );
   }

@@ -1,6 +1,6 @@
 # AI chat with read-only data tools
 
-Status: draft. Date: 2026-12-18. Depends on: AI foundation.
+Status: built (all 6 tools), tested end to end against a real model, not yet phone-tested. Date: 2026-12-21. Depends on: AI foundation.
 
 ## Intent and why
 
@@ -56,3 +56,32 @@ Message bubble styling, history length, tool result formatting, token budgeting,
 - Is chat history saved on the device between sessions, or cleared on exit? (Privacy default: not saved.)
 - Where does the entry point live (home screen, settings, a button on the transactions page)?
 - Should tool calls be visible to the user in the chat ("looked at spending by category")?
+
+## Decisions made while building (2026-12-21)
+
+**Layers** (each one knows nothing about the layer above it):
+
+1. `struct/aiToolLoop.dart`: `aiRunWithTools()`, the provider-agnostic tool loop (cap of 5 rounds, the last round is sent without tools so it always ends in text, oversized tool results are replaced by an instruction to narrow the request). It lives in the foundation, so payment suggestions reuse it.
+2. `struct/aiFinance.dart`: `FinanceFacts`, the one place that decides what a stored transaction means. No AI concepts. Rules match the app's own totals: only `paid` rows count, amounts are signed, everything is also converted to the primary currency, and each row gets a kind (expense, income, transfer, adjustment, loan, scheduled) so transfers, loans and balance corrections never count as spending or income. Skipped scheduled items are never returned.
+3. `struct/aiFinanceTools.dart`: thin tools (JSON schema, argument validation with errors the model can read and correct from, one call into layer 2). Shared helpers: `_Args`, `resolveFinanceRange` (named periods or explicit dates), and the schema fragments. Dependencies (`facts`, `now`) are injected, so the tools run against any database and clock.
+4. `struct/aiChatSession.dart` (logic) and `pages/aiChatPage.dart` (UI, house widgets, `PageFramework` with `bodyBuilder` for a pinned composer).
+
+**Answers:**
+- History is kept in memory only and trimmed to the last 10 turns (whole turns, so a tool call is never separated from its result). Closing the chat discards it.
+- Entry point: a tile in More Actions, shown only when AI and chat access are both on.
+- Tool use is visible: each answer lists what was looked at ("Checked spending totals"), and the live status shows it while working.
+- **Not streamed.** The foundation's streaming is text-only and cannot carry tool calls, so the chat runs the tool rounds with `aiChat()` and shows the final answer when it arrives. Streaming the last turn is a later polish (an extra request).
+- Replies are rendered with `flutter_markdown` 0.7.7 (discontinued, but it is the newest line that works on Dart 3.6; its maintained fork needs Dart 3.9).
+
+**Tools (all read-only):** `spending_summary`, `list_transactions`, `wallet_balances`, `budget_status`, `upcoming_payments`, `goals_and_loans`.
+
+**One definition of each rule, shared with the screens:**
+- `struct/financeRules.dart` now holds `determineBudgetPolarity`, `getIsDifferenceOnlyLoan`, `getDifferenceOfLoan` and `calculateObjectiveProgress`, moved out of `budgetPage.dart` and `objectivesListPage.dart` (which re-export them, so existing imports are unchanged). The objective progress widget and the AI now call the same function, so a goal or loan can never read differently in chat than on its screen.
+- `budget_status` measures a budget with the app's own `watchTotalOfBudget` over the app's own `getBudgetDate` period, times the same polarity the budget card uses.
+- Scheduled items (`upcoming_payments`) are returned only by their own tool and are never part of spent or received.
+
+**Verified:**
+- 49 unit tests across the AI layers (mocked HTTP for the client; real SQL on an in-memory database for the finance layer and tools, using the app's real currency conversion, budget total and objective progress).
+- `test/aiChat_live_test.dart` (opt-in, needs `PECAN_LIVE_AI_URL` and `free_llm_api_key`) drives the whole chat against a real OpenAI-compatible model (`auto` on a local gateway) over the known fixture: it picked the right tool each time, stated 70 spent (not counting the loan or the transfer), the Food budget at 70 of 100, the overdue 800 rent and a 955 total across currencies, kept context on a follow-up without re-querying, and refused to delete data.
+
+**Not verified:** the chat screen on a device or emulator, and the extracted objective-progress widget running in the app (it compiles and analyzes clean in isolation; a full app build is pending).

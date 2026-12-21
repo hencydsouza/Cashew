@@ -74,7 +74,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           description: "ai-enable-description".tr(),
           initialValue: appStateSettings["aiEnabled"] == true,
           onSwitched: (value) {
-            updateSettings("aiEnabled", value, updateGlobalState: false);
+            updateSettings("aiEnabled", value,
+                updateGlobalState: false, pagesNeedingRefresh: [3]);
           },
           icon: appStateSettings["outlinedIcons"]
               ? Icons.auto_awesome_outlined
@@ -145,7 +146,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           description: "ai-allow-chat-description".tr(),
           initialValue: appStateSettings["aiAllowChat"] == true,
           onSwitched: (value) {
-            updateSettings("aiAllowChat", value, updateGlobalState: false);
+            updateSettings("aiAllowChat", value,
+                updateGlobalState: false, pagesNeedingRefresh: [3]);
           },
           icon: appStateSettings["outlinedIcons"]
               ? Icons.chat_outlined
