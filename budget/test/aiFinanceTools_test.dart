@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/aiFinanceTools.dart';
@@ -14,9 +15,7 @@ final _today = DateTime(2026, 3, 15);
 
 Future<Map<String, dynamic>> call(String name,
         [Map<String, dynamic> args = const {}]) async =>
-    jsonDecode(await runAiToolCall(
-        AiToolCall(id: "1", name: name, arguments: args),
-        registry: tools));
+    jsonDecode(await runAiTool(tools[name]!, args));
 
 void main() {
   setUp(() async {
@@ -206,5 +205,64 @@ void main() {
     expect(loan["type"], contains("they are owed"));
     expect(loan["reached"], 40);
     expect(loan["remaining"], 60);
+  });
+
+  group("a filter never makes up a number for a side it removed", () {
+    test("kind: expense reports spent only, not received or net", () async {
+      final r = await call("spending_summary", {"kind": "expense"});
+      expect(r["spent"], 70);
+      expect(r.containsKey("received"), false);
+      expect(r.containsKey("net"), false);
+      expect(r["filters_applied"], {"kind": "expense"});
+      expect(r["scope_note"], contains("unknown, not zero"));
+    });
+
+    test("kind: income reports received only", () async {
+      final r = await call("spending_summary", {"kind": "income"});
+      expect(r["received"], 1000);
+      expect(r.containsKey("spent"), false);
+      expect(r.containsKey("net"), false);
+    });
+
+    test("the same applies to each group", () async {
+      final r = await call(
+          "spending_summary", {"kind": "expense", "group_by": "category"});
+      final food = (r["groups"] as List).single;
+      expect(food["spent"], 70);
+      expect(food.containsKey("received"), false);
+      expect(food.containsKey("net"), false);
+    });
+
+    test("a category filter keeps both sides but says what it covers",
+        () async {
+      final r = await call("spending_summary", {"category": "Food"});
+      expect(r["spent"], 70);
+      expect(r["received"], 0);
+      expect(r["net"], -70);
+      expect(r["filters_applied"], {"category": "Food"});
+      expect(r["scope_note"], isNotNull);
+    });
+
+    test("no filter: the whole picture and no scope note", () async {
+      final r = await call("spending_summary");
+      expect(r["spent"], 70);
+      expect(r["received"], 1000);
+      expect(r["net"], 930);
+      expect(r.containsKey("filters_applied"), false);
+      expect(r.containsKey("scope_note"), false);
+    });
+  });
+
+  test(
+      "every tool has its chat label, catalog title and catalog description in en.json",
+      () {
+    final strings = jsonDecode(
+            File("assets/translations/generated/en.json").readAsStringSync())
+        as Map;
+    for (final tool in tools.values) {
+      for (final key in [tool.labelKey, tool.titleKey, tool.summaryKey]) {
+        expect(strings.containsKey(key), true, reason: "missing string $key");
+      }
+    }
   });
 }
