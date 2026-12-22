@@ -1,5 +1,8 @@
 import 'package:budget/colors.dart';
-import 'package:budget/struct/aiClient.dart';
+import 'package:budget/pages/aiToolsPage.dart';
+import 'package:budget/struct/aiErrors.dart';
+import 'package:budget/struct/aiLangfuse.dart';
+import 'package:budget/struct/aiModel.dart';
 import 'package:budget/struct/aiConfig.dart';
 import 'package:budget/struct/aiLog.dart';
 import 'package:budget/struct/settings.dart';
@@ -29,6 +32,13 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   late final TextEditingController _modelController =
       TextEditingController(text: appStateSettings["aiModel"] ?? "");
   final TextEditingController _apiKeyController = TextEditingController();
+  late final TextEditingController _tracingHostController =
+      TextEditingController(text: appStateSettings["aiTracingHost"] ?? "");
+  late final TextEditingController _tracingPublicKeyController =
+      TextEditingController(text: appStateSettings["aiTracingPublicKey"] ?? "");
+  late final TextEditingController _tracingProjectIdController =
+      TextEditingController(text: appStateSettings["aiTracingProjectId"] ?? "");
+  final TextEditingController _tracingSecretController = TextEditingController();
   final Debouncer _debouncer = Debouncer(milliseconds: 600);
 
   @override
@@ -37,6 +47,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     readAiApiKey().then((key) {
       if (mounted) _apiKeyController.text = key;
     });
+    readAiTracingSecret().then((key) {
+      if (mounted) _tracingSecretController.text = key;
+    });
   }
 
   @override
@@ -44,6 +57,10 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     _baseUrlController.dispose();
     _modelController.dispose();
     _apiKeyController.dispose();
+    _tracingHostController.dispose();
+    _tracingPublicKeyController.dispose();
+    _tracingProjectIdController.dispose();
+    _tracingSecretController.dispose();
     super.dispose();
   }
 
@@ -53,6 +70,15 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     await updateSettings("aiModel", _modelController.text.trim(),
         updateGlobalState: false);
     await writeAiApiKey(_apiKeyController.text);
+    await updateSettings("aiTracingHost", _tracingHostController.text.trim(),
+        updateGlobalState: false);
+    await updateSettings(
+        "aiTracingPublicKey", _tracingPublicKeyController.text.trim(),
+        updateGlobalState: false);
+    await updateSettings(
+        "aiTracingProjectId", _tracingProjectIdController.text.trim(),
+        updateGlobalState: false);
+    await writeAiTracingSecret(_tracingSecretController.text);
   }
 
   void _saveSoon() => _debouncer.run(_save);
@@ -85,6 +111,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           labelText: "ai-base-url".tr(),
           controller: _baseUrlController,
           keyboardType: TextInputType.url,
+          textCapitalization: TextCapitalization.none,
+          autocorrect: false,
           padding: EdgeInsetsDirectional.zero,
           onChanged: (_) {
             setState(() {}); // refreshes the http:// warning below
@@ -109,6 +137,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
         _padded(TextInput(
           labelText: "ai-model".tr(),
           controller: _modelController,
+          textCapitalization: TextCapitalization.none,
+          autocorrect: false,
           padding: EdgeInsetsDirectional.zero,
           onChanged: (_) => _saveSoon(),
         )),
@@ -116,6 +146,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           labelText: "ai-api-key".tr(),
           controller: _apiKeyController,
           obscureText: true,
+          textCapitalization: TextCapitalization.none,
+          autocorrect: false,
           padding: EdgeInsetsDirectional.zero,
           onChanged: (_) => _saveSoon(),
         )),
@@ -128,18 +160,6 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
             maxLines: 3,
             textColor: getColor(context, "textLight"),
           ),
-        ),
-        SettingsContainerSwitch(
-          title: "ai-allow-suggestions".tr(),
-          description: "ai-allow-suggestions-description".tr(),
-          initialValue: appStateSettings["aiAllowSuggestions"] == true,
-          onSwitched: (value) {
-            updateSettings("aiAllowSuggestions", value,
-                updateGlobalState: false);
-          },
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.mark_email_unread_outlined
-              : Icons.mark_email_unread_rounded,
         ),
         SettingsContainerSwitch(
           title: "ai-allow-chat".tr(),
@@ -163,12 +183,8 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                 await _save();
                 await openLoadingPopupTryCatch(
                   () async {
-                    final reply = await aiChat(
-                      [aiUserMessage("Reply with the single word: ok")],
-                      feature: "test",
-                      temperature: 0,
-                    );
-                    return reply.content ?? "";
+                    final reply = await aiPing(await loadAiConfig());
+                    return reply;
                   },
                   onSuccess: (reply) => openSnackbar(SnackbarMessage(
                     title: "ai-test-success".tr(),
@@ -179,6 +195,95 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                   )),
                   onError: (e) => openSnackbar(SnackbarMessage(
                     title: "ai-test-error".tr(),
+                    description: aiErrorMessage(e),
+                    icon: appStateSettings["outlinedIcons"]
+                        ? Icons.warning_outlined
+                        : Icons.warning_rounded,
+                  )),
+                );
+              },
+            ),
+          ),
+        ),
+        SettingsContainerOpenPage(
+          openPage: AiToolsPage(),
+          title: "ai-tools".tr(),
+          description: "ai-tools-description".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.manage_search_outlined
+              : Icons.manage_search_rounded,
+        ),
+        SettingsHeader(title: "ai-tracing".tr()),
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 4),
+          child: TextFont(
+            text: "ai-tracing-intro".tr(),
+            fontSize: 13,
+            maxLines: 8,
+            textColor: getColor(context, "textLight"),
+          ),
+        ),
+        SettingsContainerSwitch(
+          title: "ai-tracing-enable".tr(),
+          initialValue: appStateSettings["aiTracingEnabled"] == true,
+          onSwitched: (value) {
+            updateSettings("aiTracingEnabled", value, updateGlobalState: false);
+          },
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.timeline_outlined
+              : Icons.timeline_rounded,
+        ),
+        _padded(TextInput(
+          labelText: "ai-tracing-host".tr(),
+          controller: _tracingHostController,
+          keyboardType: TextInputType.url,
+          textCapitalization: TextCapitalization.none,
+          autocorrect: false,
+          padding: EdgeInsetsDirectional.zero,
+          onChanged: (_) => _saveSoon(),
+        )),
+        _padded(TextInput(
+          labelText: "ai-tracing-public-key".tr(),
+          controller: _tracingPublicKeyController,
+          textCapitalization: TextCapitalization.none,
+          autocorrect: false,
+          padding: EdgeInsetsDirectional.zero,
+          onChanged: (_) => _saveSoon(),
+        )),
+        _padded(TextInput(
+          labelText: "ai-tracing-secret-key".tr(),
+          controller: _tracingSecretController,
+          obscureText: true,
+          textCapitalization: TextCapitalization.none,
+          autocorrect: false,
+          padding: EdgeInsetsDirectional.zero,
+          onChanged: (_) => _saveSoon(),
+        )),
+        _padded(TextInput(
+          labelText: "ai-tracing-project-id".tr(),
+          controller: _tracingProjectIdController,
+          textCapitalization: TextCapitalization.none,
+          autocorrect: false,
+          padding: EdgeInsetsDirectional.zero,
+          onChanged: (_) => _saveSoon(),
+        )),
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 10),
+          child: Center(
+            child: Button(
+              label: "ai-tracing-test".tr(),
+              onTap: () async {
+                await _save();
+                await openLoadingPopupTryCatch(
+                  () async => pingLangfuse(await loadLangfuseConfig()),
+                  onSuccess: (_) => openSnackbar(SnackbarMessage(
+                    title: "ai-tracing-test-success".tr(),
+                    icon: appStateSettings["outlinedIcons"]
+                        ? Icons.check_circle_outline
+                        : Icons.check_circle_rounded,
+                  )),
+                  onError: (e) => openSnackbar(SnackbarMessage(
+                    title: "ai-tracing-test-error".tr(),
                     description: aiErrorMessage(e),
                     icon: appStateSettings["outlinedIcons"]
                         ? Icons.warning_outlined

@@ -114,9 +114,29 @@ class FinanceFilter {
       this.minAmount,
       this.maxAmount});
 
+  bool get isEmpty =>
+      category == null &&
+      account == null &&
+      search == null &&
+      kind == null &&
+      minAmount == null &&
+      maxAmount == null;
+
+  // The filters that are set, as the AI should see them.
+  Map<String, dynamic> toJson() => {
+        if (category != null) "category": category,
+        if (account != null) "account": account,
+        if (search != null) "search": search,
+        if (kind != null) "kind": kind!.name,
+        if (minAmount != null) "min_amount": minAmount,
+        if (maxAmount != null) "max_amount": maxAmount,
+      };
+
   bool matches(FinanceEntry e) {
     bool same(String? a, String? b) =>
-        a != null && b != null && a.trim().toLowerCase() == b.trim().toLowerCase();
+        a != null &&
+        b != null &&
+        a.trim().toLowerCase() == b.trim().toLowerCase();
     if (category != null &&
         !same(e.category, category) &&
         !same(e.subCategory, category)) return false;
@@ -127,7 +147,8 @@ class FinanceFilter {
     if (maxAmount != null && size > maxAmount!) return false;
     if (search != null && search!.trim().isNotEmpty) {
       final q = search!.trim().toLowerCase();
-      if (!e.title.toLowerCase().contains(q) && !e.note.toLowerCase().contains(q)) {
+      if (!e.title.toLowerCase().contains(q) &&
+          !e.note.toLowerCase().contains(q)) {
         return false;
       }
     }
@@ -143,11 +164,15 @@ class FinanceGroup {
   final double received;
   final int count;
   const FinanceGroup(this.name, this.spent, this.received, this.count);
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson(
+          {bool showSpent = true,
+          bool showReceived = true,
+          bool showNet = true}) =>
+      {
         "name": name,
-        "spent": _money(spent),
-        "received": _money(received),
-        "net": _money(received - spent),
+        if (showSpent) "spent": _money(spent),
+        if (showReceived) "received": _money(received),
+        if (showNet) "net": _money(received - spent),
         "transactions": count,
       };
 }
@@ -165,6 +190,7 @@ class FinanceSummary {
   final double adjustmentsNet;
   final int count;
   final List<FinanceGroup> groups;
+  final FinanceFilter filter;
 
   const FinanceSummary({
     required this.primaryCurrency,
@@ -177,22 +203,44 @@ class FinanceSummary {
     required this.adjustmentsNet,
     required this.count,
     required this.groups,
+    this.filter = const FinanceFilter(),
   });
+
+  // A filter can take one side out of the totals (kind: expense leaves no income), and a
+  // number for a side that was filtered out is not "0", it is unknown. So only the sides the
+  // filter keeps are reported, and the filters are named so the totals are not mistaken for
+  // the whole picture.
+  bool get _showSpent =>
+      filter.kind == null || filter.kind == FinanceEntryKind.expense;
+  bool get _showReceived =>
+      filter.kind == null || filter.kind == FinanceEntryKind.income;
+  bool get _showNet => filter.kind == null;
 
   Map<String, dynamic> toJson() => {
         "from": _day(start),
         "to": _day(end),
         if (primaryCurrency != null) "currency": primaryCurrency,
-        "spent": _money(spent),
-        "received": _money(received),
-        "net": _money(received - spent),
+        if (_showSpent) "spent": _money(spent),
+        if (_showReceived) "received": _money(received),
+        if (_showNet) "net": _money(received - spent),
         "transactions": count,
+        if (!filter.isEmpty) ...{
+          "filters_applied": filter.toJson(),
+          "scope_note":
+              "These totals cover only transactions matching filters_applied, not all spending and income. A figure that is not listed was filtered out and is unknown, not zero.",
+        },
         "not_counted_as_spending_or_earning": {
           "transfers_between_own_accounts_net": _money(transfersNet),
           "loans_lent_or_borrowed_net": _money(loansNet),
           "balance_adjustments_net": _money(adjustmentsNet),
         },
-        if (groups.isNotEmpty) "groups": groups.map((g) => g.toJson()).toList(),
+        if (groups.isNotEmpty)
+          "groups": groups
+              .map((g) => g.toJson(
+                  showSpent: _showSpent,
+                  showReceived: _showReceived,
+                  showNet: _showNet))
+              .toList(),
       };
 }
 
@@ -201,7 +249,8 @@ class FinanceBalance {
   final String? currency;
   final double balance;
   final double balancePrimary;
-  const FinanceBalance(this.account, this.currency, this.balance, this.balancePrimary);
+  const FinanceBalance(
+      this.account, this.currency, this.balance, this.balancePrimary);
   Map<String, dynamic> toJson() => {
         "account": account,
         if (currency != null) "currency": currency,
@@ -278,7 +327,8 @@ class FinanceObjective {
         "reached": _money(reached),
         if (!differenceOnly) "remaining": _money(target - reached),
         if (!differenceOnly) "percent_reached": (percentage * 100).round(),
-        if (differenceOnly) "note": "open-ended loan that only tracks the running difference",
+        if (differenceOnly)
+          "note": "open-ended loan that only tracks the running difference",
         if (endDate != null) "end_date": _day(endDate!),
       };
 }
@@ -297,17 +347,19 @@ class FinanceFacts {
     required this.toPrimary,
   });
 
-  AllWallets get allWallets =>
-      AllWallets(list: wallets, indexedByPk: {for (final w in wallets) w.walletPk: w});
+  AllWallets get allWallets => AllWallets(
+      list: wallets, indexedByPk: {for (final w in wallets) w.walletPk: w});
 
   // The app's real wiring: the user's accounts and the app's own currency conversion.
   static Future<FinanceFacts> load(FinanceDatabase db) async {
     final list = await db.getAllWallets();
-    final all = AllWallets(list: list, indexedByPk: {for (final w in list) w.walletPk: w});
+    final all = AllWallets(
+        list: list, indexedByPk: {for (final w in list) w.walletPk: w});
     return FinanceFacts(
       db: db,
       wallets: list,
-      primaryCurrency: all.indexedByPk[appStateSettings["selectedWalletPk"]]?.currency,
+      primaryCurrency:
+          all.indexedByPk[appStateSettings["selectedWalletPk"]]?.currency,
       toPrimary: (wallet) => amountRatioToPrimaryCurrency(all, wallet.currency),
     );
   }
@@ -328,11 +380,14 @@ class FinanceFacts {
           : null;
 
   Future<Map<String, TransactionCategory>> _categories() async {
-    final list = await db.getAllCategories(allCategories: true, includeSubCategories: true);
+    final list = await db.getAllCategories(
+        allCategories: true, includeSubCategories: true);
     return {for (final c in list) c.categoryPk: c};
   }
 
-  FinanceEntry _entry(Transaction t, Map<String, TransactionCategory> categories,
+  FinanceEntry _entry(
+      Transaction t,
+      Map<String, TransactionCategory> categories,
       Map<String, TransactionWallet> walletsByPk) {
     final wallet = walletsByPk[t.walletFk];
     final ratio = wallet == null ? 1.0 : toPrimary(wallet);
@@ -345,7 +400,7 @@ class FinanceFacts {
       subCategory:
           t.subCategoryFk == null ? null : categories[t.subCategoryFk]?.name,
       account: wallet?.name ?? "Unknown",
-      currency: wallet?.currency,
+      currency: wallet?.currency?.toUpperCase(),
       amount: t.amount,
       amountPrimary: t.amount * ratio,
       kind: _kindOf(t),
@@ -378,10 +433,12 @@ class FinanceFacts {
 
   // Scheduled items that have not happened yet: everything overdue plus what is due within
   // `days` days, soonest first. Skipped items are left out.
-  Future<List<FinanceEntry>> scheduled({required DateTime now, required int days}) async {
+  Future<List<FinanceEntry>> scheduled(
+      {required DateTime now, required int days}) async {
     final categories = await _categories();
     final walletsByPk = {for (final w in wallets) w.walletPk: w};
-    final until = DateTime(now.year, now.month, now.day).add(Duration(days: days + 1));
+    final until =
+        DateTime(now.year, now.month, now.day).add(Duration(days: days + 1));
     final rows = await (db.select(db.transactions)
           ..where((t) =>
               t.paid.equals(false) &
@@ -416,7 +473,9 @@ class FinanceFacts {
             budgetTransactionFilters: b.budgetTransactionFilters,
             memberTransactionFilters: b.memberTransactionFilters,
             onlyShowTransactionsBelongingToBudgetPk:
-                b.sharedKey != null || b.addedTransactionsOnly == true ? b.budgetPk : null,
+                b.sharedKey != null || b.addedTransactionsOnly == true
+                    ? b.budgetPk
+                    : null,
             budget: b,
           )
           .first;
@@ -440,7 +499,8 @@ class FinanceFacts {
     final all = allWallets;
     final result = <FinanceObjective>[];
     for (final type in ObjectiveType.values) {
-      for (final o in await db.getAllObjectives(objectiveType: type, isArchived: false)) {
+      for (final o in await db.getAllObjectives(
+          objectiveType: type, isArchived: false)) {
         final towards = await db.watchTotalTowardsObjective(all, o).first;
         final loanAmount = o.type == ObjectiveType.loan
             ? await db.watchTotalAmountObjectiveLoan(all, o).first
@@ -478,7 +538,8 @@ class FinanceFacts {
     }
     return wallets.map((w) {
       final balance = totals[w.walletPk] ?? 0;
-      return FinanceBalance(w.name, w.currency, balance, balance * toPrimary(w));
+      return FinanceBalance(
+          w.name, w.currency, balance, balance * toPrimary(w));
     }).toList();
   }
 }
@@ -491,6 +552,7 @@ FinanceSummary summarizeFinance(
   required String? primaryCurrency,
   FinanceGroupBy groupBy = FinanceGroupBy.none,
   int maxGroups = 25,
+  FinanceFilter filter = const FinanceFilter(),
 }) {
   double spent = 0, received = 0, transfers = 0, loans = 0, adjustments = 0;
   final spentBy = <String, double>{};
@@ -508,7 +570,8 @@ FinanceSummary summarizeFinance(
       case FinanceGroupBy.day:
         return _day(e.date);
       case FinanceGroupBy.week:
-        return "week of " + _day(e.date.subtract(Duration(days: e.date.weekday - 1)));
+        return "week of " +
+            _day(e.date.subtract(Duration(days: e.date.weekday - 1)));
       case FinanceGroupBy.month:
         return _day(e.date).substring(0, 7);
       case FinanceGroupBy.none:
@@ -548,7 +611,8 @@ FinanceSummary summarizeFinance(
       groupBy == FinanceGroupBy.week ||
       groupBy == FinanceGroupBy.month;
   var groups = countBy.keys
-      .map((k) => FinanceGroup(k, spentBy[k] ?? 0, receivedBy[k] ?? 0, countBy[k]!))
+      .map((k) =>
+          FinanceGroup(k, spentBy[k] ?? 0, receivedBy[k] ?? 0, countBy[k]!))
       .toList()
     ..sort((a, b) => timeGrouped
         ? a.name.compareTo(b.name)
@@ -573,7 +637,12 @@ FinanceSummary summarizeFinance(
     transfersNet: transfers,
     loansNet: loans,
     adjustmentsNet: adjustments,
-    count: entries.where((e) => e.kind == FinanceEntryKind.expense || e.kind == FinanceEntryKind.income).length,
+    count: entries
+        .where((e) =>
+            e.kind == FinanceEntryKind.expense ||
+            e.kind == FinanceEntryKind.income)
+        .length,
     groups: groups,
+    filter: filter,
   );
 }

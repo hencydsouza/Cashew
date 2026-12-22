@@ -81,7 +81,8 @@ enum FinancePeriod {
     return (start: start, end: end);
   }
   final monday = today.subtract(Duration(days: today.weekday - 1));
-  switch (args.choice("period", FinancePeriod.values) ?? FinancePeriod.this_month) {
+  switch (
+      args.choice("period", FinancePeriod.values) ?? FinancePeriod.this_month) {
     case FinancePeriod.this_week:
       return (start: monday, end: monday.add(Duration(days: 6)));
     case FinancePeriod.last_week:
@@ -102,7 +103,10 @@ enum FinancePeriod {
     case FinancePeriod.last_30_days:
       return (start: today.subtract(Duration(days: 29)), end: today);
     case FinancePeriod.this_year:
-      return (start: DateTime(today.year, 1, 1), end: DateTime(today.year, 12, 31));
+      return (
+        start: DateTime(today.year, 1, 1),
+        end: DateTime(today.year, 12, 31)
+      );
     case FinancePeriod.last_year:
       return (
         start: DateTime(today.year - 1, 1, 1),
@@ -128,19 +132,25 @@ Map<String, dynamic> _rangeProperties() => {
       "period": {
         "type": "string",
         "enum": FinancePeriod.values.map((e) => e.name).toList(),
-        "description": "A named period. Defaults to this_month. Ignored if from/to is given.",
+        "description":
+            "A named period. Defaults to this_month. Ignored if from/to is given.",
       },
-      "from": {"type": "string", "description": "Start date, YYYY-MM-DD, inclusive."},
+      "from": {
+        "type": "string",
+        "description": "Start date, YYYY-MM-DD, inclusive."
+      },
       "to": {
         "type": "string",
-        "description": "End date, YYYY-MM-DD, inclusive. Defaults to today when only from is given."
+        "description":
+            "End date, YYYY-MM-DD, inclusive. Defaults to today when only from is given."
       },
     };
 
 Map<String, dynamic> _filterProperties() => {
       "category": {
         "type": "string",
-        "description": "Category or sub-category name. A category also matches its sub-categories."
+        "description":
+            "Category or sub-category name. A category also matches its sub-categories."
       },
       "account": {"type": "string", "description": "Account (wallet) name."},
       "search": {"type": "string", "description": "Text in the title or note."},
@@ -178,7 +188,9 @@ List<AiTool> buildFinanceTools({
         description:
             "Totals of what the user spent and received over a period, optionally grouped (by category, "
             "sub-category, account, day, week or month) and filtered. Use this for questions like "
-            "'how much did I spend on food last month' or 'compare spending by category'.",
+            "'how much did I spend on food last month' or 'compare spending by category'. "
+            "Leave the filters empty to get spent, received and net together; a filter such as kind "
+            "or category narrows the totals to matching transactions only.",
         parameters: {
           "type": "object",
           "properties": {
@@ -195,15 +207,17 @@ List<AiTool> buildFinanceTools({
           final args = _Args(raw);
           final range = resolveFinanceRange(raw, now());
           final f = await facts();
+          final filter = _filterFrom(args);
           final entries = await f.entries(
-              start: range.start, end: range.end, filter: _filterFrom(args));
+              start: range.start, end: range.end, filter: filter);
           return _withNotes(summarizeFinance(
             entries,
+            filter: filter,
             start: range.start,
             end: range.end,
             primaryCurrency: f.primaryCurrency,
-            groupBy:
-                args.choice("group_by", FinanceGroupBy.values) ?? FinanceGroupBy.none,
+            groupBy: args.choice("group_by", FinanceGroupBy.values) ??
+                FinanceGroupBy.none,
           ).toJson());
         },
       ),
@@ -236,7 +250,8 @@ List<AiTool> buildFinanceTools({
           final entries = await f.entries(
               start: range.start, end: range.end, filter: _filterFrom(args));
           if (args.string("sort") == "largest") {
-            entries.sort((a, b) => b.amountPrimary.abs().compareTo(a.amountPrimary.abs()));
+            entries.sort((a, b) =>
+                b.amountPrimary.abs().compareTo(a.amountPrimary.abs()));
           }
           return _withNotes({
             "from": range.start.toIso8601String().substring(0, 10),
@@ -258,8 +273,9 @@ List<AiTool> buildFinanceTools({
           final balances = await f.balances();
           return _withNotes({
             if (f.primaryCurrency != null) "currency": f.primaryCurrency,
-            "total_in_primary_currency": double.parse(
-                balances.fold<double>(0, (s, b) => s + b.balancePrimary).toStringAsFixed(2)),
+            "total_in_primary_currency": double.parse(balances
+                .fold<double>(0, (s, b) => s + b.balancePrimary)
+                .toStringAsFixed(2)),
             "accounts": balances.map((b) => b.toJson()).toList(),
           });
         },
@@ -312,8 +328,14 @@ List<AiTool> buildFinanceTools({
           final today = DateTime(current.year, current.month, current.day);
           final f = await facts();
           final items = await f.scheduled(now: current, days: days);
-          final out = items.map((e) => e.amountPrimary).where((a) => a < 0).fold<double>(0, (s, a) => s - a);
-          final incoming = items.map((e) => e.amountPrimary).where((a) => a > 0).fold<double>(0, (s, a) => s + a);
+          final out = items
+              .map((e) => e.amountPrimary)
+              .where((a) => a < 0)
+              .fold<double>(0, (s, a) => s - a);
+          final incoming = items
+              .map((e) => e.amountPrimary)
+              .where((a) => a > 0)
+              .fold<double>(0, (s, a) => s + a);
           return _withNotes({
             "from": _isoDay(today),
             "to": _isoDay(today.add(Duration(days: days))),
@@ -324,7 +346,10 @@ List<AiTool> buildFinanceTools({
             "returned": items.length < 50 ? items.length : 50,
             "items": items
                 .take(50)
-                .map((e) => {...e.toJson(), if (e.date.isBefore(today)) "overdue": true})
+                .map((e) => {
+                      ...e.toJson(),
+                      if (e.date.isBefore(today)) "overdue": true
+                    })
                 .toList(),
           }, "These items have NOT happened yet and are not included in any spent or received total.");
         },
@@ -339,7 +364,8 @@ List<AiTool> buildFinanceTools({
           final all = await f.objectives();
           return _withNotes({
             if (f.primaryCurrency != null) "currency": f.primaryCurrency,
-            "goals": all.where((o) => !o.isLoan).map((o) => o.toJson()).toList(),
+            "goals":
+                all.where((o) => !o.isLoan).map((o) => o.toJson()).toList(),
             "loans": all.where((o) => o.isLoan).map((o) => o.toJson()).toList(),
           });
         },
@@ -348,7 +374,8 @@ List<AiTool> buildFinanceTools({
 
 // The app's real wiring. Called once at startup by whichever feature uses the tools.
 void registerFinanceTools() {
-  for (final tool in buildFinanceTools(facts: () => FinanceFacts.load(database))) {
+  for (final tool
+      in buildFinanceTools(facts: () => FinanceFacts.load(database))) {
     registerAiTool(tool);
   }
 }

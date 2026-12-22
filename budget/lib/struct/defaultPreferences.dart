@@ -183,6 +183,13 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "aiModel": "",
     "aiAllowSuggestions": false,
     "aiAllowChat": false,
+    "aiDisabledTools": [], // names of AI tools switched off in the tool catalog
+    // Tracing (Langfuse): sends chat content to the server below, so it is off by default.
+    // The secret key is in secure storage, not here.
+    "aiTracingEnabled": false,
+    "aiTracingHost": "",
+    "aiTracingPublicKey": "",
+    "aiTracingProjectId": "",
     "emailScanningPullToRefresh": false,
     "incognitoKeyboard": false,
     // the key is the budgetPk (in String!)

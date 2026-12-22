@@ -1,10 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:budget/colors.dart';
 import 'package:budget/struct/aiChatSession.dart';
-import 'package:budget/struct/aiClient.dart';
-import 'package:budget/struct/aiFinance.dart';
-import 'package:budget/struct/aiFinanceTools.dart';
+import 'package:budget/struct/aiErrors.dart';
+import 'package:budget/struct/aiObserve.dart';
 import 'package:budget/struct/aiTools.dart';
-import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -18,12 +18,12 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 class _ChatLine {
   final bool fromUser;
   final String text;
-  final List<String> tools; // already translated, shown above the answer
+  final List<AiObservation> toolCalls; // shown above the answer, tap for details
   final bool isError;
   const _ChatLine(
       {required this.fromUser,
       required this.text,
-      this.tools = const [],
+      this.toolCalls = const [],
       this.isError = false});
 }
 
@@ -37,34 +37,27 @@ class AiChatPage extends StatefulWidget {
 class _AiChatPageState extends State<AiChatPage> {
   final TextEditingController _controller = TextEditingController();
   final List<_ChatLine> _lines = [];
-  final List<String> _liveTools = [];
+  final List<AiObservation> _liveCalls = []; // tool calls of the question being answered
+  final Set<String> _expanded = {}; // tool call rows that are open
   AiChatSession? _session;
   ScrollController? _scroll;
   bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    registerFinanceTools();
-  }
+  bool _slow = false; // shows "still working" and the Stop button
+  int _turn = 0; // bumped by every question and by Stop, so a stopped answer is ignored
+  Timer? _slowTimer;
 
   @override
   void dispose() {
+    _slowTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
-  String _toolLabel(String name) => "ai-chat-tool-$name".tr();
+  String _toolLabel(String name) =>
+      (aiToolCatalog[name]?.labelKey ?? "ai-chat-tool-$name").tr();
 
-  Future<AiChatSession> _getSession() async {
-    final existing = _session;
-    if (existing != null) return existing;
-    final facts = await FinanceFacts.load(database);
-    return _session = AiChatSession(
-      tools: aiToolRegistry.values.toList(),
-      systemPrompt: buildChatSystemPrompt(DateTime.now(), facts.primaryCurrency),
-    );
-  }
+  Future<AiChatSession> _getSession() async =>
+      _session ??= await createChatSession();
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -79,38 +72,123 @@ class _AiChatPageState extends State<AiChatPage> {
     final text = (preset ?? _controller.text).trim();
     if (text.isEmpty || _busy) return;
     _controller.clear();
+    final turn = ++_turn;
+    _slowTimer?.cancel();
+    _slowTimer = Timer(Duration(seconds: 15), () {
+      if (mounted && turn == _turn && _busy) setState(() => _slow = true);
+    });
     setState(() {
       _lines.add(_ChatLine(fromUser: true, text: text));
       _busy = true;
-      _liveTools.clear();
+      _slow = false;
+      _liveCalls.clear();
     });
     _scrollToBottom();
     try {
       final session = await _getSession();
-      final answer = await session.ask(text, onToolCall: (name) {
-        if (mounted) setState(() => _liveTools.add(_toolLabel(name)));
+      final answer = await session.ask(text, onToolCall: (call) {
+        if (mounted && turn == _turn) setState(() => _liveCalls.add(call));
       });
-      if (!mounted) return;
+      if (!mounted || turn != _turn) return; // stopped while waiting
       setState(() => _lines.add(_ChatLine(
             fromUser: false,
             text: answer.text.isEmpty ? "ai-chat-empty-answer".tr() : answer.text,
-            tools: answer.toolNames.map(_toolLabel).toSet().toList(),
+            toolCalls: answer.toolCalls,
           )));
     } catch (e) {
       print("Error in AI chat: " + e.toString());
-      if (!mounted) return;
+      if (!mounted || turn != _turn) return;
       setState(() => _lines
           .add(_ChatLine(fromUser: false, text: aiErrorMessage(e), isError: true)));
     }
     if (!mounted) return;
+    _slowTimer?.cancel();
     setState(() {
       _busy = false;
-      _liveTools.clear();
+      _slow = false;
+      _liveCalls.clear();
     });
     _scrollToBottom();
   }
 
-  Widget _bubble(BuildContext context, _ChatLine line) {
+  // Gives up on the question being waited for. The HTTP call cannot be aborted, so the
+  // session is dropped: its late answer goes nowhere and never joins the history.
+  void _stop() {
+    _turn++;
+    _session = null;
+    _slowTimer?.cancel();
+    setState(() {
+      _busy = false;
+      _slow = false;
+      _liveCalls.clear();
+    });
+  }
+
+  // One tool call: what was looked up, tappable to see the arguments and the result.
+  Widget _toolCallRow(BuildContext context, String id, AiObservation call) {
+    final open = _expanded.contains(id);
+    final summary = (call.input is Map)
+        ? (call.input as Map).entries.map((e) => "${e.key}: ${e.value}").join(" · ")
+        : "";
+    return Tappable(
+      color: Colors.transparent,
+      borderRadius: 10,
+      onTap: () => setState(() => open ? _expanded.remove(id) : _expanded.add(id)),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(vertical: 4, horizontal: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(
+                call.error != null
+                    ? (appStateSettings["outlinedIcons"]
+                        ? Icons.error_outline
+                        : Icons.error_rounded)
+                    : (appStateSettings["outlinedIcons"]
+                        ? Icons.manage_search_outlined
+                        : Icons.manage_search_rounded),
+                size: 15,
+                color: call.error != null
+                    ? Theme.of(context).colorScheme.error
+                    : getColor(context, "textLight"),
+              ),
+              SizedBox(width: 6),
+              Flexible(
+                child: TextFont(
+                  text: _toolLabel(call.name) + (summary.isEmpty ? "" : " · $summary"),
+                  fontSize: 12,
+                  maxLines: open ? 4 : 1,
+                  textColor: getColor(context, "textLight"),
+                ),
+              ),
+            ]),
+            if (open) ...[
+              SizedBox(height: 4),
+              TextFont(
+                text: "${"ai-chat-tool-arguments".tr()}: ${call.input is Map ? jsonEncode(call.input) : ""}",
+                fontSize: 12,
+                maxLines: 6,
+                textColor: getColor(context, "textLight"),
+              ),
+              SizedBox(height: 2),
+              TextFont(
+                text: "${"ai-chat-tool-result".tr()}: ${_clip(call.error ?? call.output?.toString() ?? "", 1200)}",
+                fontSize: 12,
+                maxLines: 14,
+                textColor: getColor(context, "textLight"),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _clip(String text, int limit) =>
+      text.length <= limit ? text : text.substring(0, limit) + "…";
+
+  Widget _bubble(BuildContext context, int index, _ChatLine line) {
     final colors = Theme.of(context).colorScheme;
     final maxWidth = MediaQuery.sizeOf(context).width * 0.85;
     return Align(
@@ -130,15 +208,8 @@ class _AiChatPageState extends State<AiChatPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final tool in line.tools)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 4),
-                child: TextFont(
-                  text: tool,
-                  fontSize: 12,
-                  textColor: getColor(context, "textLight"),
-                ),
-              ),
+            for (int i = 0; i < line.toolCalls.length; i++)
+              _toolCallRow(context, "$index-$i", line.toolCalls[i]),
             line.fromUser || line.isError
                 ? TextFont(
                     text: line.text,
@@ -210,13 +281,23 @@ class _AiChatPageState extends State<AiChatPage> {
   Widget _thinking(BuildContext context) {
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 8),
-      child: TextFont(
-        text: _liveTools.isEmpty
-            ? "ai-chat-thinking".tr()
-            : _liveTools.toSet().join(" · "),
-        fontSize: 13,
-        maxLines: 3,
-        textColor: getColor(context, "textLight"),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (int i = 0; i < _liveCalls.length; i++)
+            _toolCallRow(context, "live-$i", _liveCalls[i]),
+          TextFont(
+            text: _slow ? "ai-chat-slow".tr() : "ai-chat-thinking".tr(),
+            fontSize: 13,
+            maxLines: 3,
+            textColor: getColor(context, "textLight"),
+          ),
+          if (_slow)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 8),
+              child: Button(label: "ai-chat-stop".tr(), onTap: _stop),
+            ),
+        ],
       ),
     );
   }
@@ -276,7 +357,7 @@ class _AiChatPageState extends State<AiChatPage> {
                   else
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        (context, i) => _bubble(context, _lines[i]),
+                        (context, i) => _bubble(context, i, _lines[i]),
                         childCount: _lines.length,
                       ),
                     ),

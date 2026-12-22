@@ -5,6 +5,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/importPresets.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
@@ -101,6 +102,74 @@ class _ImportCSVState extends State<ImportCSV> {
     return null;
   }
 
+  // Lists each category name in the file with its row count, defaulting to the existing
+  // category of the same name. Returns the rows with the choices applied, or null if cancelled.
+  Future<List<List<String>>?> _reviewPresetCategories(
+      String appName, List<List<String>> rows) async {
+    final counts = countCategories(rows);
+    final existing = (await database.getAllCategories(limit: 100000))
+        .map((category) => category.name)
+        .toList();
+    final choices = {
+      for (final name in counts.keys) name: defaultCategoryChoice(name, existing)
+    };
+    final confirmed = await openBottomSheet(
+      context,
+      PopupFramework(
+        title: "review-categories".tr(),
+        subtitle: "review-categories-description".tr(namedArgs: {
+          "count": (rows.length - 1).toString(),
+          "app": appName,
+        }),
+        child: Column(
+          children: [
+            for (final entry in counts.entries)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: TextFont(
+                        text: entry.key + " · " + entry.value.toString(),
+                        fontSize: 15,
+                      ),
+                    ),
+                    SizedBox(width: 10),
+                    DropdownSelect(
+                      compact: true,
+                      initial: choices[entry.key]!,
+                      items: {
+                        choices[entry.key]!,
+                        entry.key,
+                        ...existing,
+                        importPresetSkip,
+                      }.toList(),
+                      getLabel: (value) => value == importPresetSkip
+                          ? "skip-these-rows".tr()
+                          : existing.contains(value)
+                              ? value
+                              : "new-category-name".tr(namedArgs: {"name": value}),
+                      onChanged: (value) => choices[entry.key] = value,
+                      backgroundColor:
+                          Theme.of(context).colorScheme.secondaryContainer,
+                    ),
+                  ],
+                ),
+              ),
+            SizedBox(height: 5),
+            Button(
+              label: "import".tr(),
+              onTap: () => popRoute(context, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return null;
+    return applyCategoryMapping(rows, choices);
+  }
+
   Future<void> _assignColumns(String csvString,
       {bool importFromSheets = false}) async {
     try {
@@ -121,6 +190,16 @@ class _ImportCSVState extends State<ImportCSV> {
       fileContents = fileContents
           .where((list) => list.any((element) => element.trim().isNotEmpty))
           .toList();
+
+      // A known app's export (e.g. Buckwheat): rewrite it into the importer's own shape and
+      // let the user review categories, instead of assigning columns by hand
+      final preset = detectImportPreset(fileContents.first);
+      if (preset != null) {
+        final reviewed = await _reviewPresetCategories(
+            preset.name, preset.convert(fileContents));
+        if (reviewed == null) return;
+        fileContents = reviewed;
+      }
 
       int headersIndex =
           _findListIndexWithMultipleNonEmptyStrings(fileContents) ?? 0;
@@ -195,7 +274,7 @@ class _ImportCSVState extends State<ImportCSV> {
       }
 
       // Skip assigning columns, if they used the template this will succeed
-      if (importFromSheets) {
+      if (importFromSheets || preset != null) {
         try {
           await _importEntries(assignedColumns, dateFormat, fileContents,
               noPop: true);

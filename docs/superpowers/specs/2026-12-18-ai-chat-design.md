@@ -1,6 +1,6 @@
 # AI chat with read-only data tools
 
-Status: built (all 6 tools), tested end to end against a real model, not yet phone-tested. Date: 2026-12-21. Depends on: AI foundation.
+Status: built on LangChain.dart (6 tools, catalog, tracing), tested end to end against a real model and on a phone. Date: 2026-12-21. Depends on: AI foundation.
 
 ## Intent and why
 
@@ -85,3 +85,19 @@ Message bubble styling, history length, tool result formatting, token budgeting,
 - `test/aiChat_live_test.dart` (opt-in, needs `PECAN_LIVE_AI_URL` and `free_llm_api_key`) drives the whole chat against a real OpenAI-compatible model (`auto` on a local gateway) over the known fixture: it picked the right tool each time, stated 70 spent (not counting the loan or the transfer), the Food budget at 70 of 100, the overdue 800 rent and a 955 total across currencies, kept context on a follow-up without re-querying, and refused to delete data.
 
 **Not verified:** the chat screen on a device or emulator, and the extracted objective-progress widget running in the app (it compiles and analyzes clean in isolation; a full app build is pending).
+
+## Rebuilt on a framework (2026-12-21)
+
+The first version used a hand-rolled client, tool loop and session. It now runs on LangChain.dart (`ChatOpenAI`, `ToolsAgent`, `AgentExecutor`), pinned at 0.7.7+2 / 0.7.3 because newer releases need `meta ^1.16` or Dart 3.8+ (see the `pecan-ai-layer` skill). What we still own is only what the framework lacks:
+
+- `PecanChatModel`: observation, error mapping, a timeout that is not retried, and a forced tool call as the first step of every question.
+- `PecanToolsAgent`: the framework (0.7.7) repeats the assistant message once per call when a model asks for several tools in one turn, which strict servers reject; this keeps the first call.
+- `PecanChatMemory`: stores each answer with a compact note of the tool results.
+- `AiTurn` observers: the activity log and opt-in Langfuse tracing (OpenTelemetry over HTTP; no Dart SDK exists for Langfuse or LangSmith).
+- The tool catalog (`aiToolCatalog`) with a switch per tool, and visible tool calls in the chat (tap a call for its arguments and result).
+
+**Failures found by testing against a real, weak model, and how they were fixed** (each has a regression test):
+- It invented amounts for follow-up questions because its history held answers but not the data behind them. Fixed structurally: the first model call must be a tool call (with `no_lookup_needed` for greetings and refusals) and the memory carries the data note.
+- `spending_summary` with `kind: expense` still reported `received: 0` and a net, which the model read as "no income". A filter that removes a side now removes that figure and says which filters apply.
+- Free gateways answer bursts with HTTP 429; the app shows a translated "rate limited" message, and the live test waits and retries.
+
