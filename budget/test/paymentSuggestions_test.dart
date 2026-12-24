@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:budget/struct/aiObservers.dart';
 import 'package:budget/struct/paymentSuggestions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,6 +20,31 @@ void main() {
     expect(looksLikePayment("Flat 50% off on your next order! Use code SAVE50"),
         isFalse);
     expect(looksLikePayment("Hey are we still on for dinner?"), isFalse);
+  });
+
+  test("one-time codes without the word OTP are dropped too", () {
+    for (final text in [
+      "482913 is your code for txn of INR 500.00 at AMAZON on HDFC Bank card 1234.",
+      "Use 482913 as your passcode for transaction of Rs 2,000 on card ending 4321",
+      "Your 3D Secure password for purchase of Rs 999 on card XX4321 is 771204",
+      "Your UPI PIN reset code is 5521 for a/c XX9911",
+      "Enter MPIN 4411 to approve payment of Rs 50 from a/c XX1",
+    ]) expect(looksLikePayment(text), isFalse, reason: text);
+  });
+
+  test("the activity log keeps a suggestion request without the message text", () {
+    final logged = withoutMessageText([
+      {"role": "system", "content": "rules"},
+      {
+        "role": "user",
+        "content": jsonEncode({"message": _hdfc, "sender": "HDFCBK", "categories": []})
+      },
+    ]);
+    final text = jsonEncode(logged);
+    expect(text.contains("[not kept]"), isTrue);
+    expect(text.contains("HDFCBK"), isTrue);
+    expect(text.contains(_hdfc.substring(0, 20)), isFalse);
+    expect(chatAppPackages.contains("com.whatsapp"), isTrue);
   });
 
   test("the reference number is read, a phone number is not", () {

@@ -222,6 +222,9 @@ class _AiChatPageState extends State<AiChatPage> {
                 : MarkdownBody(
                     data: line.text,
                     selectable: true,
+                    // No images: one in a reply would be fetched at once, and its address
+                    // could carry the user's data to whoever planted it.
+                    sizedImageBuilder: (_) => const SizedBox.shrink(),
                     styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
                         .copyWith(
                       p: TextStyle(

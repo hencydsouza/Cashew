@@ -3,7 +3,7 @@
 /// No Flutter, database or network imports, so everything here is unit-tested directly.
 
 final RegExp _secretWords = RegExp(
-    r"\b(otp|one[- ]time|verification code|cvv|(do not|don'?t|never) share)\b",
+    r"\b(otp|one[- ]time|code|passcode|password|m?pin|tpin|cvv|(do not|don'?t|never) share)\b",
     caseSensitive: false);
 final RegExp _paymentWords = RegExp(
     r"\b(debited|credited|paid|spent|received|sent|withdrawn|purchase|payment|txn|transaction|upi)\b",
@@ -14,6 +14,20 @@ final RegExp _moneyOrAccount = RegExp(
 final RegExp _reference = RegExp(
     r"\b(?:upi\s*)?(?:ref(?:erence)?|utr|rrn)\s*(?:no|num|number|id)?\.?\s*[:#-]?\s*([0-9]{9,18})\b",
     caseSensitive: false);
+
+/// Chat apps: their notifications are other people's words, so they are never read.
+const Set<String> chatAppPackages = {
+  "com.whatsapp",
+  "com.whatsapp.w4b",
+  "org.telegram.messenger",
+  "org.thoughtcrime.securesms",
+  "com.facebook.orca",
+  "com.instagram.android",
+  "com.snapchat.android",
+  "com.discord",
+  "com.Slack",
+  "com.microsoft.teams",
+};
 
 /// The privacy gate: only messages that pass may leave the phone. Anything that
 /// mentions an OTP or "do not share" is dropped, even when it also names an amount.

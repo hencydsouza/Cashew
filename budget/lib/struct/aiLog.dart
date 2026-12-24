@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 // What was sent to and received from the AI, newest last. Kept in a local file, not in
-// the database, so it is never uploaded in Drive backups. The API key is never logged
+// the database, so it is not in Pecan's Drive backups (Android's own app backup can
+// still include it). Payment message text is blanked before it gets here. The API key is never logged
 // (headers are not recorded) and any copy of it inside a payload is redacted.
 const int AI_LOG_MAX_ENTRIES = 200;
 const int _AI_LOG_FIELD_LIMIT = 4000;
