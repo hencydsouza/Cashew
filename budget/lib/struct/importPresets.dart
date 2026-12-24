@@ -61,7 +61,8 @@ List<List<String>> convertBuckwheat(List<List<String>> rows) {
     out.add([
       date,
       amount.startsWith("-") ? amount.substring(1) : "-$amount",
-      row[1].trim(),
+      // A spend saved without a comment has no category name to import into
+      row[1].trim().isEmpty ? "Other" : row[1].trim(),
     ]);
   }
   return out;

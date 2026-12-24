@@ -1,6 +1,6 @@
 # CSV import presets (first preset: Buckwheat)
 
-Status: draft, waiting for approval. Size: small change.
+Status: built. The preset and category review shipped in 5.4.4+432; the account picker is 5.4.4+433. Unit-tested, including saving to an in-memory database. The review sheet has not been run on a phone.
 
 ## Intent
 The user is moving from Buckwheat to Pecan and wants their past spending in the app. A "preset" teaches the existing CSV importer one app's export format, so the user picks it instead of mapping columns by hand. This is a one-time migration, so the user's file is the test case.
@@ -31,7 +31,7 @@ The user is moving from Buckwheat to Pecan and wants their past spending in the 
 1. A preset is a small map: file header names to fields (`amount`, `category`, `date`), a date format, and a sign rule (`allAreExpenses`: amount is stored negative).
 2. Buckwheat preset: `amount` to amount, `comment` to category, `commit_time` to date with format `M/d/yy, h:mm a`, sign rule all expenses. Title stays empty (the category already says it); note stays empty.
 3. On import, choosing a preset (or auto-detecting it when the header row is exactly `amount,comment,commit_time`) fills the column assignment, so the user skips the "assign columns" sheet.
-4. Review step before saving: list each distinct category name in the file, with row count, defaulting to an existing Pecan category with the same name (case-insensitive), else "create new". Options per name: map to existing, create new, skip rows. One account picker for the whole file, defaulting to the current account.
+4. Review step before saving: list each distinct category name in the file, with row count, defaulting to an existing Pecan category with the same name (case-insensitive), else "create new". Options per name: map to existing, create new, skip rows. One account picker for the whole file, defaulting to the current account. A row with an empty comment is listed under "Other". Skipping every category imports nothing.
 5. The existing batching and `MethodAdded.csv` tagging are reused; nothing else in the importer changes.
 
 ## Constraints
