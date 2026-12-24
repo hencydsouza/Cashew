@@ -47,6 +47,70 @@ Future<bool> queuePaymentMessage(
   return true;
 }
 
+/// Sends suggestions the user has not decided on back to the AI, so they get what newer
+/// rules add. [textById] holds the messages still on the phone, by the source's own id; a
+/// suggestion whose message is gone, or would no longer pass the privacy gate, stays as
+/// it is. Returns how many were queued again.
+Future<int> requeueSuggestions(
+    FinanceDatabase db, String source, Map<String, String> textById) async {
+  int queued = 0;
+  for (final row in await db.getPaymentSuggestions(
+      status: PaymentSuggestionStatus.pending)) {
+    final text = textById[row.sourceMessageId];
+    if (row.source != source || text == null || !looksLikePayment(text))
+      continue;
+    await db.createOrUpdatePaymentSuggestion(row.copyWith(
+        status: PaymentSuggestionStatus.waiting,
+        rawText: Value(text),
+        attempts: 0));
+    queued++;
+  }
+  return queued;
+}
+
+/// Records what the user finally chose, which is what later suggestions learn from.
+Future<void> markSuggestionAccepted(
+        FinanceDatabase db, PaymentSuggestion suggestion, Transaction saved) =>
+    db.createOrUpdatePaymentSuggestion(suggestion.copyWith(
+      status: PaymentSuggestionStatus.accepted,
+      title: Value(saved.name),
+      amount: Value(saved.amount.abs()),
+      isIncome: saved.income,
+      categoryFk: Value(saved.categoryFk),
+      walletFk: Value(saved.walletFk),
+      transactionFk: Value(saved.transactionPk),
+    ));
+
+/// Adds a suggestion as a transaction and marks it accepted. Null when nothing was saved.
+Future<Transaction?> addSuggestionAsTransaction(
+  FinanceDatabase db,
+  PaymentSuggestion suggestion, {
+  required String categoryFk,
+  required String walletFk,
+}) async {
+  final int? rowId = await db.createOrUpdateTransaction(
+    insert: true,
+    Transaction(
+      transactionPk: "-1",
+      name: (suggestion.title ?? "").trim(),
+      amount: (suggestion.amount ?? 0).abs() * (suggestion.isIncome ? 1 : -1),
+      note: "",
+      categoryFk: categoryFk,
+      walletFk: walletFk,
+      dateCreated: suggestion.dateReceived,
+      dateTimeModified: DateTime.now(),
+      income: suggestion.isIncome,
+      paid: true,
+      skipPaid: false,
+      methodAdded: MethodAdded.suggestion,
+    ),
+  );
+  if (rowId == null) return null;
+  final saved = await db.getTransactionFromRowId(rowId);
+  await markSuggestionAccepted(db, suggestion, saved);
+  return saved;
+}
+
 /// What the model is given besides the message: the user's own lists and a few
 /// suggestions they already accepted.
 class SuggestionContext {

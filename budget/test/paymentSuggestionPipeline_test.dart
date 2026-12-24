@@ -210,6 +210,43 @@ void main() {
     expect(pending[0].kind, isNull);
   });
 
+  test("read again re-queues only undecided suggestions whose message is still there",
+      () async {
+    await queuePaymentMessage(db, _message("1", _sms));
+    await queuePaymentMessage(
+        db,
+        _message("2", _sms.replaceAll("434312345678", "999912345678"),
+            later: const Duration(hours: 2)));
+    await read((m, c) async => _reply());
+    expect((await rows(PaymentSuggestionStatus.pending)).length, 2);
+    expect(
+        await requeueSuggestions(db, "sms", {"1": _sms, "9": "not in the list"}),
+        1);
+    final waiting = (await rows(PaymentSuggestionStatus.waiting)).single;
+    expect(waiting.sourceMessageId, "1");
+    expect(waiting.rawText, _sms);
+    await read((m, c) async => _reply({"kind": "card_bill"}));
+    final again = (await rows(PaymentSuggestionStatus.pending))
+        .firstWhere((s) => s.sourceMessageId == "1");
+    expect(again.kind, "cardBill");
+    expect(again.rawText, isNull);
+  });
+
+  test("adding a suggestion saves the transaction and marks it accepted",
+      () async {
+    await queuePaymentMessage(db, _message("1", _sms));
+    await read((m, c) async => _reply());
+    final suggestion = (await rows(PaymentSuggestionStatus.pending)).single;
+    final saved = await addSuggestionAsTransaction(db, suggestion,
+        categoryFk: "food", walletFk: "bank");
+    expect(saved!.amount, -450);
+    expect(saved.name, "Swiggy");
+    expect(saved.dateCreated, _time);
+    final accepted = (await rows(PaymentSuggestionStatus.accepted)).single;
+    expect(accepted.transactionFk, saved.transactionPk);
+    expect(await rows(PaymentSuggestionStatus.pending), isEmpty);
+  });
+
   test("the account picked before for the same hint is reused", () async {
     await queuePaymentMessage(db, _message("1", _sms));
     await read((m, c) async => _reply());

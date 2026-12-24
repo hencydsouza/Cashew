@@ -5,17 +5,20 @@ import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/aiConfig.dart';
 import 'package:budget/struct/aiErrors.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/paymentSuggestionPipeline.dart';
 import 'package:budget/struct/paymentSuggestionSources.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
+import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/noResults.dart';
+import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/openSnackbar.dart';
+import 'package:budget/widgets/selectCategory.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
-import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -26,19 +29,6 @@ Color _surfaceColor(BuildContext context) => appStateSettings["materialYou"]
         amountLight: 0.2, amountDark: 0.6)
     : getColor(context, "lightDarkAccent");
 
-/// Records what the user finally chose, which is what later suggestions learn from.
-Future<void> _markAccepted(
-        PaymentSuggestion suggestion, Transaction saved) =>
-    database.createOrUpdatePaymentSuggestion(suggestion.copyWith(
-      status: PaymentSuggestionStatus.accepted,
-      title: Value(saved.name),
-      amount: Value(saved.amount.abs()),
-      isIncome: saved.income,
-      categoryFk: Value(saved.categoryFk),
-      walletFk: Value(saved.walletFk),
-      transactionFk: Value(saved.transactionPk),
-    ));
-
 class PaymentSuggestionsPage extends StatefulWidget {
   const PaymentSuggestionsPage({super.key});
 
@@ -48,10 +38,117 @@ class PaymentSuggestionsPage extends StatefulWidget {
 
 class _PaymentSuggestionsPageState extends State<PaymentSuggestionsPage> {
   bool _reading = false;
+  // Null while not selecting; otherwise the keys of the ticked suggestions.
+  Set<String>? _selected;
+
+  Future<void> _readAgain(int count) async {
+    final confirmed = await openPopup(
+      context,
+      title: "payment-suggestions-read-again".tr(),
+      description: "payment-suggestions-read-again-description"
+          .tr(namedArgs: {"count": count.toString()}),
+      onSubmitLabel: "payment-suggestions-read-again".tr(),
+      onSubmit: () => popRoute(context, true),
+      onCancelLabel: "cancel".tr(),
+      onCancel: () => popRoute(context, false),
+    );
+    if (confirmed != true) return;
+    setState(() => _reading = true);
+    try {
+      await rereadSmsSuggestions();
+    } catch (e) {
+      // No SMS permission ends up here: nothing was changed.
+      print("Error reading suggestions again: " + e.toString());
+    }
+    if (mounted) setState(() => _reading = false);
+  }
+
+  List<PaymentSuggestion> _ticked(List<PaymentSuggestion> all) => all
+      .where((s) => _selected!.contains(s.paymentSuggestionPk))
+      .toList();
+
+  Future<void> _dismissSelected(List<PaymentSuggestion> all) async {
+    for (final suggestion in _ticked(all))
+      await database.createOrUpdatePaymentSuggestion(
+          suggestion.copyWith(status: PaymentSuggestionStatus.dismissed));
+    if (mounted) setState(() => _selected = null);
+  }
+
+  void _addSelected(List<PaymentSuggestion> all) {
+    final chosen = _ticked(all);
+    openBottomSheet(
+      context,
+      PopupFramework(
+        title: "select-category".tr(),
+        child: SelectCategory(
+          addButton: false,
+          setSelectedCategory: (category) async {
+            int added = 0;
+            for (final suggestion in chosen) {
+              final wallet = suggestion.walletFk == null
+                  ? null
+                  : await database
+                      .getWalletInstanceOrNull(suggestion.walletFk!);
+              // Same rule as the one-tap Add: card bills, subscriptions and anything
+              // with a doubt about the amount stay behind for a decision by hand.
+              if ((suggestion.amount ?? 0) <= 0 ||
+                  wallet == null ||
+                  suggestion.kind != null ||
+                  (suggestion.currency != null &&
+                      wallet.currency != null &&
+                      suggestion.currency!.toLowerCase() !=
+                          wallet.currency!.toLowerCase())) continue;
+              if (await addSuggestionAsTransaction(database, suggestion,
+                      categoryFk: category.categoryPk,
+                      walletFk: wallet.walletPk) !=
+                  null) added++;
+            }
+            if (mounted) setState(() => _selected = null);
+            openSnackbar(SnackbarMessage(
+              title: "payment-suggestions-bulk-added".tr(namedArgs: {
+                "added": added.toString(),
+                "skipped": (chosen.length - added).toString()
+              }),
+              icon: appStateSettings["outlinedIcons"]
+                  ? Icons.check_circle_outline
+                  : Icons.check_circle_rounded,
+            ));
+          },
+        ),
+      ),
+    );
+  }
+
+  // Two buttons to a row, each half the width.
+  Widget _toolGrid(List<Widget> buttons) => Column(children: [
+        for (int i = 0; i < buttons.length; i += 2)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: 8),
+            child: Row(children: [
+              Expanded(child: buttons[i]),
+              const SizedBox(width: 8),
+              Expanded(child: buttons[i + 1]),
+            ]),
+          ),
+      ]);
+
+  Widget _toolButton(String label, VoidCallback? onTap) => Button(
+        label: label,
+        expandedLayout: true,
+        fontSize: 14,
+        padding:
+            const EdgeInsetsDirectional.symmetric(horizontal: 14, vertical: 9),
+        color: _surfaceColor(context),
+        textColor: Theme.of(context).colorScheme.onSurface,
+        disabled: onTap == null,
+        onTap: onTap ?? () {},
+      );
 
   Future<void> _readNow() async {
     setState(() => _reading = true);
     await scanForPaymentSuggestions(force: true);
+    // One read takes a limited number of messages: keep going until none are left.
+    if (paymentSuggestionsError == null) await readAllPaymentSuggestions();
     if (mounted) setState(() => _reading = false);
   }
 
@@ -105,12 +202,63 @@ class _PaymentSuggestionsPageState extends State<PaymentSuggestionsPage> {
             final suggestions = snapshot.data ?? [];
             if (snapshot.hasData && suggestions.isEmpty)
               return NoResults(message: "payment-suggestions-empty".tr());
+            final selected = _selected;
+            final int ticked = selected == null ? 0 : _ticked(suggestions).length;
             return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (suggestions.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 13, vertical: 5),
+                    child: _toolGrid(selected == null
+                          ? [
+                              _toolButton("select".tr(),
+                                  () => setState(() => _selected = {})),
+                              _toolButton(
+                                  "payment-suggestions-read-again".tr(),
+                                  _reading
+                                      ? null
+                                      : () => _readAgain(suggestions.length)),
+                            ]
+                          : [
+                              _toolButton(
+                                  "select-all".tr(),
+                                  () => setState(() => _selected = {
+                                        for (final s in suggestions)
+                                          s.paymentSuggestionPk
+                                      })),
+                              _toolButton("dismiss".tr() + " ($ticked)",
+                                  ticked == 0
+                                      ? null
+                                      : () => _dismissSelected(suggestions)),
+                              _toolButton(
+                                  "payment-suggestions-add-with-category".tr() +
+                                      " ($ticked)",
+                                  ticked == 0
+                                      ? null
+                                      : () => _addSelected(suggestions)),
+                              _toolButton("cancel".tr(),
+                                  () => setState(() => _selected = null)),
+                            ]),
+                  ),
                 for (final suggestion in suggestions)
-                  PaymentSuggestionEntry(
+                  if (selected == null)
+                    PaymentSuggestionEntry(
+                        key: ValueKey(suggestion.paymentSuggestionPk),
+                        suggestion: suggestion)
+                  else
+                    GestureDetector(
                       key: ValueKey(suggestion.paymentSuggestionPk),
-                      suggestion: suggestion),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() =>
+                          selected.remove(suggestion.paymentSuggestionPk) ||
+                              selected.add(suggestion.paymentSuggestionPk)),
+                      child: PaymentSuggestionEntry(
+                          suggestion: suggestion,
+                          selected: selected
+                              .contains(suggestion.paymentSuggestionPk)),
+                    ),
               ],
             );
           },
@@ -121,8 +269,11 @@ class _PaymentSuggestionsPageState extends State<PaymentSuggestionsPage> {
 }
 
 class PaymentSuggestionEntry extends StatelessWidget {
-  const PaymentSuggestionEntry({super.key, required this.suggestion});
+  const PaymentSuggestionEntry(
+      {super.key, required this.suggestion, this.selected});
   final PaymentSuggestion suggestion;
+  // Null outside selection mode. In it the card shows a tick and no buttons.
+  final bool? selected;
 
   Future<(TransactionCategory?, TransactionWallet?)> _load() async => (
         suggestion.categoryFk == null
@@ -176,6 +327,16 @@ class PaymentSuggestionEntry extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (selected != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 10),
+                        child: Icon(
+                          selected!
+                              ? Icons.check_circle_rounded
+                              : Icons.circle_outlined,
+                          color: Theme.of(context).colorScheme.secondary,
+                        ),
+                      ),
                     Expanded(
                       child: TextFont(
                         text: suggestion.title ?? "",
@@ -222,8 +383,9 @@ class PaymentSuggestionEntry extends StatelessWidget {
                     maxLines: 4,
                     textColor: Theme.of(context).colorScheme.error,
                   ),
-                const SizedBox(height: 10),
-                Row(
+                if (selected == null) const SizedBox(height: 10),
+                if (selected == null)
+                  Row(
                   children: [
                     Expanded(
                       child: Button(
@@ -265,7 +427,8 @@ class PaymentSuggestionEntry extends StatelessWidget {
                             startInitialAddTransactionSequence: false,
                             routesToPopAfterDelete: RoutesToPopAfterDelete.None,
                             onTransactionSaved: (saved) =>
-                                _markAccepted(suggestion, saved),
+                                markSuggestionAccepted(
+                                    database, suggestion, saved),
                           ),
                         ),
                       ),
@@ -295,26 +458,9 @@ class PaymentSuggestionEntry extends StatelessWidget {
   Future<void> _add(
       TransactionCategory category, TransactionWallet wallet) async {
     final String title = (suggestion.title ?? "").trim();
-    final int? rowId = await database.createOrUpdateTransaction(
-      insert: true,
-      Transaction(
-        transactionPk: "-1",
-        name: title,
-        amount: (suggestion.amount ?? 0).abs() * (suggestion.isIncome ? 1 : -1),
-        note: "",
-        categoryFk: category.categoryPk,
-        walletFk: wallet.walletPk,
-        dateCreated: suggestion.dateReceived,
-        dateTimeModified: DateTime.now(),
-        income: suggestion.isIncome,
-        paid: true,
-        skipPaid: false,
-        methodAdded: MethodAdded.suggestion,
-      ),
-    );
-    if (rowId == null) return;
-    await _markAccepted(
-        suggestion, await database.getTransactionFromRowId(rowId));
+    if (await addSuggestionAsTransaction(database, suggestion,
+            categoryFk: category.categoryPk, walletFk: wallet.walletPk) ==
+        null) return;
     if (title.isNotEmpty) await addAssociatedTitles(title, category);
     openSnackbar(SnackbarMessage(
       title: "payment-suggestion-added".tr(),
