@@ -103,8 +103,9 @@ class _ImportCSVState extends State<ImportCSV> {
   }
 
   // Lists each category name in the file with its row count, defaulting to the existing
-  // category of the same name. Returns the rows with the choices applied, or null if cancelled.
-  Future<List<List<String>>?> _reviewPresetCategories(
+  // category of the same name, and asks which account the rows go into.
+  // Returns the rows with the choices applied, or null if cancelled.
+  Future<({List<List<String>> rows, String walletPk})?> _reviewPreset(
       String appName, List<List<String>> rows) async {
     final counts = countCategories(rows);
     final existing = (await database.getAllCategories(limit: 100000))
@@ -113,6 +114,11 @@ class _ImportCSVState extends State<ImportCSV> {
     final choices = {
       for (final name in counts.keys) name: defaultCategoryChoice(name, existing)
     };
+    final walletNames = {
+      for (final wallet in await database.getAllWallets(limit: 100000))
+        wallet.walletPk: wallet.name
+    };
+    String walletPk = appStateSettings["selectedWalletPk"];
     final confirmed = await openBottomSheet(
       context,
       PopupFramework(
@@ -123,6 +129,31 @@ class _ImportCSVState extends State<ImportCSV> {
         }),
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: TextFont(
+                      text: "account".tr(),
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  DropdownSelect(
+                    compact: true,
+                    initial: walletPk,
+                    items: walletNames.keys.toList(),
+                    getLabel: (value) => walletNames[value] ?? "",
+                    onChanged: (value) => walletPk = value,
+                    backgroundColor:
+                        Theme.of(context).colorScheme.secondaryContainer,
+                  ),
+                ],
+              ),
+            ),
             for (final entry in counts.entries)
               Padding(
                 padding: const EdgeInsetsDirectional.only(bottom: 10),
@@ -167,7 +198,7 @@ class _ImportCSVState extends State<ImportCSV> {
       ),
     );
     if (confirmed != true) return null;
-    return applyCategoryMapping(rows, choices);
+    return (rows: applyCategoryMapping(rows, choices), walletPk: walletPk);
   }
 
   Future<void> _assignColumns(String csvString,
@@ -192,13 +223,16 @@ class _ImportCSVState extends State<ImportCSV> {
           .toList();
 
       // A known app's export (e.g. Buckwheat): rewrite it into the importer's own shape and
-      // let the user review categories, instead of assigning columns by hand
+      // let the user review categories and the account, instead of assigning columns by hand
       final preset = detectImportPreset(fileContents.first);
+      String? walletPk;
       if (preset != null) {
-        final reviewed = await _reviewPresetCategories(
-            preset.name, preset.convert(fileContents));
-        if (reviewed == null) return;
-        fileContents = reviewed;
+        final reviewed =
+            await _reviewPreset(preset.name, preset.convert(fileContents));
+        // Cancelled, or every category was skipped so only the header is left
+        if (reviewed == null || reviewed.rows.length <= 1) return;
+        fileContents = reviewed.rows;
+        walletPk = reviewed.walletPk;
       }
 
       int headersIndex =
@@ -277,7 +311,7 @@ class _ImportCSVState extends State<ImportCSV> {
       if (importFromSheets || preset != null) {
         try {
           await _importEntries(assignedColumns, dateFormat, fileContents,
-              noPop: true);
+              noPop: true, walletPk: walletPk);
           return;
         } catch (e) {
           openPopup(
@@ -514,7 +548,7 @@ class _ImportCSVState extends State<ImportCSV> {
 
   Future<void> _importEntries(Map<String, Map<String, dynamic>> assignedColumns,
       String dateFormat, List<List<String>> fileContents,
-      {bool noPop = false}) async {
+      {bool noPop = false, String? walletPk}) async {
     try {
       //Check to see if all the required parameters have been set
       for (dynamic key in assignedColumns.keys) {
@@ -544,6 +578,7 @@ class _ImportCSVState extends State<ImportCSV> {
         dateFormat: dateFormat,
         assignedColumns: assignedColumns,
         fileContents: fileContents,
+        walletPk: walletPk,
         next: (numberOfErrors) {
           popRoute(context);
           openPopup(
@@ -924,9 +959,12 @@ class ImportingEntriesPopup extends StatefulWidget {
     required this.dateFormat,
     required this.fileContents,
     required this.next,
+    this.walletPk,
     Key? key,
   }) : super(key: key);
 
+  /// The account for rows that do not name one. Null means the current account.
+  final String? walletPk;
   final Map<String, Map<String, dynamic>> assignedColumns;
   final String dateFormat;
   final List<List<String>> fileContents;
@@ -1056,7 +1094,7 @@ class _ImportingEntriesPopupState extends State<ImportingEntriesPopup> {
     if (assignedColumns["wallet"]!["setHeaderIndex"] == -1 ||
         row[assignedColumns["wallet"]!["setHeaderIndex"]].toString().trim() ==
             "") {
-      walletFk = appStateSettings["selectedWalletPk"];
+      walletFk = widget.walletPk ?? appStateSettings["selectedWalletPk"];
     } else {
       try {
         walletFk = (await database.getWalletInstanceGivenName(

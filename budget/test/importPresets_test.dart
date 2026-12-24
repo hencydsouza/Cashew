@@ -46,6 +46,14 @@ void main() {
     expect(out[1][0], "2026-12-03T13:31:00.000");
   });
 
+  test("a spend without a comment goes to Other, not a nameless category", () {
+    final out = convertBuckwheat([
+      ["amount", "comment", "commit_time"],
+      ["10", " ", "12/3/26, 1:31 PM"],
+    ]);
+    expect(out[1][2], "Other");
+  });
+
   test("a cell that does not parse is passed through, not thrown", () {
     final out = convertBuckwheat([
       ["amount", "comment", "commit_time"],

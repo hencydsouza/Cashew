@@ -234,7 +234,7 @@
   "export": "Export",
   "import": "Import",
   "review-categories": "Review categories",
-  "review-categories-description": "{count} transactions from {app} will be added to your current account.",
+  "review-categories-description": "{count} transactions from {app} will be added to the account below.",
   "new-category-name": "New: {name}",
   "skip-these-rows": "Skip these rows",
   "sync": "Sync",
