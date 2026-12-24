@@ -26,7 +26,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 46;
+int schemaVersionGlobal = 48;
 
 // To update and migrate the database, check the README
 
@@ -125,6 +125,19 @@ enum MethodAdded {
   csv,
   preview,
   appLink,
+  suggestion,
+}
+
+// Stored by index: only add new values at the end.
+// waiting: not yet read by the AI (the only state that keeps the message text).
+enum PaymentSuggestionStatus {
+  waiting,
+  pending,
+  accepted,
+  dismissed,
+  failed,
+  notPayment,
+  duplicate, // the same payment as another suggestion (a second source)
 }
 
 enum SharedStatus { waiting, shared, error }
@@ -672,6 +685,46 @@ class CategoryWithTotal {
 //       transactionType != TransactionSpecialType.debt;
 // }
 
+// A payment the AI read from an SMS, notification or email, waiting for the user to add
+// or dismiss it. Kept on this device only: not synced, so no delete logs.
+@DataClassName('PaymentSuggestion')
+class PaymentSuggestions extends Table {
+  TextColumn get paymentSuggestionPk =>
+      text().clientDefault(() => uuid.v4())();
+  DateTimeColumn get dateCreated =>
+      dateTime().clientDefault(() => new DateTime.now())();
+  // "sms", "notification" or "email", and that source's own id for the message
+  TextColumn get source => text()();
+  TextColumn get sourceMessageId => text()();
+  TextColumn get sender => text().nullable()();
+  // The message itself, kept only while status is waiting
+  TextColumn get rawText => text().nullable()();
+  DateTimeColumn get dateReceived => dateTime()();
+  IntColumn get status => intEnum<PaymentSuggestionStatus>()();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+  // Always positive; the direction is isIncome
+  RealColumn get amount => real().nullable()();
+  BoolColumn get isIncome => boolean().withDefault(const Constant(false))();
+  TextColumn get title => text().nullable()();
+  TextColumn get merchant => text().nullable()();
+  TextColumn get categoryFk => text().nullable()();
+  TextColumn get walletFk => text().nullable()();
+  TextColumn get accountHint => text().nullable()();
+  TextColumn get currency => text().nullable()();
+  TextColumn get referenceId => text().nullable()();
+  RealColumn get confidence => real().nullable()();
+  BoolColumn get possibleDuplicate =>
+      boolean().withDefault(const Constant(false))();
+  // The transaction created when the suggestion was accepted
+  TextColumn get transactionFk => text().nullable()();
+  // null for an ordinary payment, "cardBill" for a payment towards a credit card bill,
+  // "subscription" when the message says the payment repeats
+  TextColumn get kind => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {paymentSuggestionPk};
+}
+
 // when adding a new table, make sure to enable syncing and that
 // all relevant delete queries create delete logs
 // Modify processSyncLogs to process the update/creation and delete!
@@ -688,6 +741,7 @@ class CategoryWithTotal {
   ScannerTemplates,
   DeleteLogs,
   Objectives,
+  PaymentSuggestions,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1161,6 +1215,25 @@ class FinanceDatabase extends _$FinanceDatabase {
               } catch (e) {
                 print(
                     "Migration Error: Error creating column objectives.type " +
+                        e.toString());
+              }
+            },
+            from46To47: (m, schema) async {
+              try {
+                await m.createTable(schema.paymentSuggestions);
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating table paymentSuggestions " +
+                        e.toString());
+              }
+            },
+            from47To48: (m, schema) async {
+              try {
+                await m.addColumn(
+                    schema.paymentSuggestions, schema.paymentSuggestions.kind);
+              } catch (e) {
+                print(
+                    "Migration Error: Error creating column paymentSuggestions.kind " +
                         e.toString());
               }
             },
@@ -2444,6 +2517,61 @@ class FinanceDatabase extends _$FinanceDatabase {
             totalSpent: row.read(totalSpent),
           );
         }).toList());
+  }
+
+  Stream<List<PaymentSuggestion>> watchPaymentSuggestions(
+      PaymentSuggestionStatus status) {
+    return (select(paymentSuggestions)
+          ..where((s) => s.status.equalsValue(status))
+          ..orderBy([(s) => OrderingTerm.desc(s.dateReceived)]))
+        .watch();
+  }
+
+  Future<List<PaymentSuggestion>> getPaymentSuggestions(
+      {PaymentSuggestionStatus? status, DateTime? receivedAfter}) {
+    final query = select(paymentSuggestions)
+      ..orderBy([(s) => OrderingTerm.desc(s.dateReceived)]);
+    if (status != null) query.where((s) => s.status.equalsValue(status));
+    if (receivedAfter != null)
+      query.where((s) => s.dateReceived.isBiggerThanValue(receivedAfter));
+    return query.get();
+  }
+
+  // Is there already a transaction of this amount and direction within a day of [around]?
+  // [amount] is positive. Used to flag a suggestion the user may have entered by hand.
+  Future<bool> hasTransactionLike(
+      {required double amount,
+      required bool income,
+      required DateTime around}) async {
+    final double signed = income ? amount : -amount;
+    return (await (select(transactions)
+              ..where((t) =>
+                  t.amount.isBetweenValues(signed - 0.005, signed + 0.005) &
+                  t.income.equals(income) &
+                  t.dateCreated.isBetweenValues(
+                      around.subtract(const Duration(days: 1)),
+                      around.add(const Duration(days: 1))))
+              ..limit(1))
+            .get())
+        .isNotEmpty;
+  }
+
+  // Each source's own message id, so the same message is never queued twice
+  Future<bool> hasPaymentSuggestionFrom(
+      String source, String sourceMessageId) async {
+    return (await (select(paymentSuggestions)
+              ..where((s) =>
+                  s.source.equals(source) &
+                  s.sourceMessageId.equals(sourceMessageId))
+              ..limit(1))
+            .get())
+        .isNotEmpty;
+  }
+
+  Future<int> createOrUpdatePaymentSuggestion(
+      Insertable<PaymentSuggestion> suggestion) {
+    return into(paymentSuggestions)
+        .insert(suggestion, mode: InsertMode.insertOrReplace);
   }
 
   Stream<List<ScannerTemplate>> watchAllScannerTemplates(

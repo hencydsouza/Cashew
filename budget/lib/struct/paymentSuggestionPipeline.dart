@@ -1,0 +1,330 @@
+import 'dart:convert';
+
+import 'package:budget/database/tables.dart';
+import 'package:budget/struct/aiConfig.dart';
+import 'package:budget/struct/aiErrors.dart';
+import 'package:budget/struct/aiModel.dart';
+import 'package:budget/struct/aiObserve.dart';
+import 'package:budget/struct/aiObservers.dart';
+import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/paymentSuggestions.dart';
+import 'package:budget/struct/settings.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:langchain/langchain.dart';
+
+/// What every source (SMS, notification, email) hands in. [id] is that source's own
+/// id for the message, so the same message is never queued twice.
+class PaymentMessage {
+  const PaymentMessage({
+    required this.source,
+    required this.id,
+    required this.text,
+    required this.received,
+    this.sender,
+  });
+  final String source;
+  final String id;
+  final String text;
+  final DateTime received;
+  final String? sender;
+}
+
+/// Keeps a message for the AI if it looks like a payment and was not seen before.
+/// Nothing is sent anywhere here.
+Future<bool> queuePaymentMessage(
+    FinanceDatabase db, PaymentMessage message) async {
+  if (!looksLikePayment(message.text)) return false;
+  if (await db.hasPaymentSuggestionFrom(message.source, message.id))
+    return false;
+  await db.createOrUpdatePaymentSuggestion(PaymentSuggestionsCompanion.insert(
+    source: message.source,
+    sourceMessageId: message.id,
+    sender: Value(message.sender),
+    rawText: Value(message.text),
+    dateReceived: message.received,
+    status: PaymentSuggestionStatus.waiting,
+  ));
+  return true;
+}
+
+/// What the model is given besides the message: the user's own lists and a few
+/// suggestions they already accepted.
+class SuggestionContext {
+  const SuggestionContext(this.categories, this.wallets, this.examples);
+  final List<TransactionCategory> categories;
+  final List<TransactionWallet> wallets;
+  final List<PaymentSuggestion> examples;
+}
+
+/// Asks the model about one message and returns its reply text.
+typedef SuggestionReader = Future<String> Function(
+    PaymentSuggestion message, SuggestionContext context);
+
+/// Turns waiting messages into suggestions, oldest first. Returns how many new
+/// suggestions were made.
+///
+/// A reply that cannot be used counts as an attempt, and the message is given up
+/// after [maxAttempts]. A request the server calls invalid is skipped, and counts as
+/// an attempt only if other messages got through in the same run. Any other error
+/// (server down, rate limit, no key) is rethrown and leaves the message waiting,
+/// untouched, so an outage never loses a payment.
+Future<int> readWaitingSuggestions(
+  FinanceDatabase db, {
+  required SuggestionReader read,
+  required String defaultWalletPk,
+  int cap = 20,
+  int maxAttempts = 5,
+}) async {
+  final waiting = (await db.getPaymentSuggestions(
+          status: PaymentSuggestionStatus.waiting))
+      .reversed
+      .take(cap)
+      .toList();
+  if (waiting.isEmpty) return 0;
+  final categories = await db.getAllCategories();
+  final wallets = await db.getAllWallets();
+  final categoryPks = categories.map((c) => c.categoryPk).toSet();
+  final walletPks = wallets.map((w) => w.walletPk).toSet();
+  int made = 0;
+  int answered = 0;
+  final rejected = <PaymentSuggestion>[];
+  AiException? rejection;
+  Future<void> countAttempt(PaymentSuggestion row) {
+    final attempts = row.attempts + 1;
+    return db.createOrUpdatePaymentSuggestion(attempts >= maxAttempts
+        ? row.copyWith(
+            attempts: attempts,
+            status: PaymentSuggestionStatus.failed,
+            rawText: const Value(null))
+        : row.copyWith(attempts: attempts));
+  }
+
+  for (final row in waiting) {
+    final accepted = await db.getPaymentSuggestions(
+        status: PaymentSuggestionStatus.accepted);
+    Future<void> finish(PaymentSuggestion changed) =>
+        db.createOrUpdatePaymentSuggestion(
+            changed.copyWith(rawText: const Value(null)));
+
+    final SuggestionFields fields;
+    try {
+      fields = parseSuggestionReply(
+        decodeSuggestionReply(await read(row,
+            SuggestionContext(categories, wallets, accepted.take(5).toList()))),
+        categoryPks: categoryPks,
+        walletPks: walletPks,
+      );
+    } on FormatException catch (e) {
+      print("Payment suggestion reply not usable: " + e.toString());
+      await countAttempt(row);
+      continue;
+    } on AiException catch (e) {
+      // "Invalid request" can be this one message or the whole setup, so move on and
+      // decide after the run. Every other error stops the run.
+      if (e.key != "ai-request-error") rethrow;
+      print("Payment suggestion request rejected: " + e.toString());
+      rejected.add(row);
+      rejection = e;
+      continue;
+    }
+    answered++;
+    if (!fields.isPayment) {
+      await finish(row.copyWith(status: PaymentSuggestionStatus.notPayment));
+      continue;
+    }
+
+    final reference =
+        fields.referenceId ?? paymentReferenceId(row.rawText ?? "");
+    PaymentSuggestion? twin;
+    bool possibleDuplicate = false;
+    final recent = await db.getPaymentSuggestions(
+        receivedAfter: row.dateReceived.subtract(const Duration(days: 1)));
+    for (final other in recent) {
+      if (other.paymentSuggestionPk == row.paymentSuggestionPk ||
+          other.amount == null ||
+          !const [
+            PaymentSuggestionStatus.pending,
+            PaymentSuggestionStatus.accepted,
+            PaymentSuggestionStatus.dismissed,
+          ].contains(other.status)) continue;
+      final match = matchPayments(
+        amountA: fields.amount,
+        isIncomeA: fields.isIncome,
+        timeA: row.dateReceived,
+        payeeA: fields.merchant ?? fields.title,
+        referenceA: reference,
+        amountB: other.amount!,
+        isIncomeB: other.isIncome,
+        timeB: other.dateReceived,
+        payeeB: other.merchant ?? other.title,
+        referenceB: other.referenceId,
+      );
+      if (match == PaymentMatch.same) {
+        twin = other;
+        break;
+      }
+      if (match == PaymentMatch.possibleDuplicate) possibleDuplicate = true;
+    }
+    if (twin != null) {
+      // One payment seen twice: the first suggestion stays and takes what this one adds.
+      // The message with the bank reference is the richer one, so while the user has
+      // not decided yet its account replaces the first one's (often just the fallback).
+      final richer = reference != null &&
+          twin.referenceId == null &&
+          twin.status == PaymentSuggestionStatus.pending;
+      await db.createOrUpdatePaymentSuggestion(twin.copyWith(
+        referenceId: Value(twin.referenceId ?? reference),
+        merchant: Value(twin.merchant ?? fields.merchant),
+        walletFk: Value(richer ? fields.walletFk ?? twin.walletFk : twin.walletFk),
+        accountHint: Value(
+            richer ? fields.accountHint ?? twin.accountHint : twin.accountHint),
+        dateReceived: row.dateReceived.isBefore(twin.dateReceived)
+            ? row.dateReceived
+            : twin.dateReceived,
+      ));
+      await finish(row.copyWith(status: PaymentSuggestionStatus.duplicate));
+      continue;
+    }
+
+    // The account the user last picked for this hint (card ending, "UPI"...) wins over
+    // the model's guess being empty; the selected account is the last resort.
+    String? learnedWallet;
+    if (fields.accountHint != null) {
+      for (final past in accepted) {
+        if (past.accountHint == fields.accountHint &&
+            walletPks.contains(past.walletFk)) {
+          learnedWallet = past.walletFk;
+          break;
+        }
+      }
+    }
+    await finish(row.copyWith(
+      status: PaymentSuggestionStatus.pending,
+      amount: Value(fields.amount),
+      isIncome: fields.isIncome,
+      title: Value(fields.title),
+      merchant: Value(fields.merchant),
+      categoryFk: Value(fields.categoryFk),
+      walletFk: Value(fields.walletFk ?? learnedWallet ?? defaultWalletPk),
+      accountHint: Value(fields.accountHint),
+      currency: Value(fields.currency),
+      referenceId: Value(reference),
+      confidence: Value(fields.confidence),
+      // Also flagged when a transaction like it is already in the app (entered by hand)
+      possibleDuplicate: possibleDuplicate ||
+          await db.hasTransactionLike(
+              amount: fields.amount,
+              income: fields.isIncome,
+              around: row.dateReceived),
+      kind: Value(fields.isCardBill
+          ? "cardBill"
+          : fields.isRecurring
+              ? "subscription"
+              : null),
+    ));
+    made++;
+  }
+  if (rejected.isNotEmpty) {
+    // Nothing got through: the setup is wrong (model name, address), so no message
+    // is blamed. Otherwise the rejected messages are the problem and use an attempt.
+    if (answered == 0) throw rejection!;
+    for (final row in rejected) await countAttempt(row);
+  }
+  return made;
+}
+
+/// Models often wrap JSON in a code fence or a sentence, so take the outermost object.
+Map<String, dynamic> decodeSuggestionReply(String reply) {
+  final start = reply.indexOf("{"), end = reply.lastIndexOf("}");
+  if (start < 0 || end < start) throw FormatException("no JSON object", reply);
+  final decoded = jsonDecode(reply.substring(start, end + 1));
+  if (decoded is! Map<String, dynamic>)
+    throw FormatException("not a JSON object", reply);
+  return decoded;
+}
+
+const String suggestionSystemPrompt = """
+You read one bank or payment message and report the payment in it.
+Reply with one JSON object and nothing else, with these keys:
+"is_payment": true only if money actually left or entered one of the user's accounts or cards. A payment received towards the user's own credit card bill counts as true. Offers, reminders, bills that are only due, balance notices, failed or pending payments and requests are false.
+"amount": number, always positive.
+"currency": three-letter code.
+"direction": "expense" if the user paid, "income" if the user received.
+"title": a short name for the transaction, usually the shop or person. Never a bank code or a UPI handle suffix (YBL, OKAXIS, PAYTM and the like); if the message names no payee, describe the payment in two or three words.
+"merchant": the payee or payer exactly as written in the message.
+"category_id": the id of the best matching category from "categories", or null.
+"wallet_id": the id of the account from "accounts" that the message points to (bank name, card ending, UPI, cash), or null if unclear.
+"account_hint": the words that identify the account, such as the last 4 digits, "UPI" or "card", or null.
+"reference_id": the bank reference or UPI reference number, or null.
+"kind": "card_bill" if this is a payment towards a credit card bill or card outstanding (seen from the bank account or from the card); "subscription" if the message says the payment repeats (autopay, mandate, standing instruction, subscription or renewal); otherwise "payment".
+"confidence": 0 to 1.
+Use only ids that appear in the lists. "examples" are choices this user made before: follow them for the same merchant. If "is_payment" is false, the other keys may be left out.""";
+
+/// The text sent to the model for one message. This is everything that leaves the phone.
+String suggestionRequest(PaymentSuggestion message, SuggestionContext context) =>
+    jsonEncode({
+      "message": message.rawText,
+      "sender": message.sender,
+      "received": message.dateReceived.toIso8601String(),
+      "categories": [
+        for (final c in context.categories) {"id": c.categoryPk, "name": c.name}
+      ],
+      "accounts": [
+        for (final w in context.wallets)
+          {"id": w.walletPk, "name": w.name, "currency": w.currency}
+      ],
+      "examples": [
+        for (final e in context.examples)
+          {
+            "merchant": e.merchant,
+            "title": e.title,
+            "category_id": e.categoryFk,
+            "wallet_id": e.walletFk,
+            "account_hint": e.accountHint,
+          }
+      ],
+    });
+
+/// A reader that asks the user's model, one observed turn per message.
+SuggestionReader modelSuggestionReader(PecanChatModel model,
+        {required List<AiObserver> observers, List<String> secrets = const []}) =>
+    (message, context) => observeAiTurn(
+          AiTurn(
+              feature: "suggestions",
+              input: message.rawText,
+              secrets: secrets),
+          () async => (await model.invoke(PromptValue.chat([
+            ChatMessage.system(suggestionSystemPrompt),
+            ChatMessage.humanText(suggestionRequest(message, context)),
+          ])))
+              .output
+              .content,
+          observers: observers,
+          outputOf: (reply) => reply,
+        );
+
+bool _reading = false;
+
+/// The app's own entry point: reads waiting messages with the user's AI settings.
+/// Throws [AiException] when the AI is off, not set up or not reachable.
+Future<int> readWaitingSuggestionsWithAi() async {
+  if (!aiFeatureAllowed("suggestions"))
+    throw AiException("ai-feature-disabled");
+  final config = await loadAiConfig();
+  if (!config.isComplete) throw AiException("ai-not-configured");
+  if (_reading) return 0;
+  _reading = true;
+  try {
+    return await readWaitingSuggestions(
+      database,
+      read: modelSuggestionReader(
+        PecanChatModel(config: config, temperature: 0),
+        observers: await defaultAiObservers(),
+        secrets: [config.apiKey],
+      ),
+      defaultWalletPk: appStateSettings["selectedWalletPk"],
+    );
+  } finally {
+    _reading = false;
+  }
+}

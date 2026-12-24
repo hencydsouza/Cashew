@@ -1,0 +1,7 @@
+# Keeps tables.g.dart as it was before drift_dev 2.18: no generated manager classes (unused here).
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          generate_manager: false

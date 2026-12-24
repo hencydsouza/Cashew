@@ -27,6 +27,8 @@ import 'package:provider/provider.dart';
 import 'package:budget/functions.dart';
 import 'package:googleapis/gmail/v1.dart' as gMail;
 import 'package:html/parser.dart';
+import 'package:budget/struct/aiConfig.dart';
+import 'package:budget/struct/paymentSuggestionSources.dart';
 import 'package:notification_listener_service/notification_event.dart';
 import 'package:notification_listener_service/notification_listener_service.dart';
 
@@ -38,9 +40,14 @@ List<String> recentCapturedNotifications = [];
 Future initNotificationScanning() async {
   if (getPlatform(ignoreEmulation: true) != PlatformOS.isAndroid) return;
   notificationListenerSubscription?.cancel();
-  if (appStateSettings["notificationScanning"] != true) return;
+  final bool scanning = appStateSettings["notificationScanning"] == true;
+  if (scanning == false && aiFeatureAllowed("suggestions") == false) return;
 
-  bool status = await requestReadNotificationPermission();
+  // AI suggestions never open the system permission screen by themselves: they only
+  // use notification access the user has already given.
+  bool status = scanning
+      ? await requestReadNotificationPermission()
+      : await NotificationListenerService.isPermissionGranted();
 
   if (status == true) {
     notificationListenerSubscription =
@@ -60,7 +67,9 @@ onNotification(ServiceNotificationEvent event) async {
   String messageString = getNotificationMessage(event);
   recentCapturedNotifications.insert(0, messageString);
   recentCapturedNotifications.take(50);
-  queueTransactionFromMessage(messageString);
+  if (appStateSettings["notificationScanning"] == true)
+    queueTransactionFromMessage(messageString);
+  queueNotificationForSuggestions(event);
 }
 
 class InitializeNotificationService extends StatefulWidget {
@@ -79,6 +88,7 @@ class _InitializeNotificationServiceState
     super.initState();
     Future.delayed(Duration.zero, () async {
       initNotificationScanning();
+      scanForPaymentSuggestions();
     });
   }
 

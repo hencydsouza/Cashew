@@ -1,5 +1,8 @@
 import 'package:budget/colors.dart';
 import 'package:budget/pages/aiToolsPage.dart';
+import 'package:budget/pages/autoTransactionsPageEmail.dart';
+import 'package:budget/pages/paymentSuggestionsPage.dart';
+import 'package:budget/struct/paymentSuggestionSources.dart';
 import 'package:budget/struct/aiErrors.dart';
 import 'package:budget/struct/aiLangfuse.dart';
 import 'package:budget/struct/aiModel.dart';
@@ -172,6 +175,36 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           icon: appStateSettings["outlinedIcons"]
               ? Icons.chat_outlined
               : Icons.chat_rounded,
+        ),
+        SettingsContainerSwitch(
+          title: "ai-allow-suggestions".tr(),
+          description: "ai-allow-suggestions-description".tr(),
+          initialValue: appStateSettings["aiAllowSuggestions"] == true,
+          onSwitched: (value) async {
+            await updateSettings("aiAllowSuggestions", value,
+                updateGlobalState: false, pagesNeedingRefresh: [0, 3]);
+            if (value == false) return;
+            if (await requestSmsPermission() == false)
+              openSnackbar(SnackbarMessage(
+                title: "ai-suggestions-sms-denied".tr(),
+                icon: appStateSettings["outlinedIcons"]
+                    ? Icons.warning_outlined
+                    : Icons.warning_rounded,
+              ));
+            initNotificationScanning();
+            scanForPaymentSuggestions(force: true);
+          },
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.sms_outlined
+              : Icons.sms_rounded,
+        ),
+        SettingsContainerOpenPage(
+          openPage: const PaymentSuggestionsPage(),
+          title: "payment-suggestions".tr(),
+          description: "payment-suggestions-description".tr(),
+          icon: appStateSettings["outlinedIcons"]
+              ? Icons.inbox_outlined
+              : Icons.inbox_rounded,
         ),
         Padding(
           padding: const EdgeInsetsDirectional.symmetric(

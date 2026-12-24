@@ -106,6 +106,7 @@ class AddTransactionPage extends StatefulWidget {
     this.startInitialAddTransactionSequence = true,
     this.transferBalancePopup = false,
     required this.routesToPopAfterDelete,
+    this.onTransactionSaved,
   }) : super(key: key);
 
   //When a transaction is passed in, we are editing that transaction
@@ -125,6 +126,8 @@ class AddTransactionPage extends StatefulWidget {
   final String? selectedNotes;
   final bool startInitialAddTransactionSequence;
   final bool transferBalancePopup;
+  // Told about the saved transaction (a payment suggestion learns from it)
+  final void Function(Transaction saved)? onTransactionSaved;
 
   @override
   _AddTransactionPageState createState() => _AddTransactionPageState();
@@ -561,6 +564,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             await database.getTransactionFromRowId(rowId);
         print("Transaction just added:");
         print(transactionJustAdded);
+        widget.onTransactionSaved?.call(transactionJustAdded);
 
         // Do the flash animation only if the date was changed
         if (transactionJustAdded.dateCreated !=
