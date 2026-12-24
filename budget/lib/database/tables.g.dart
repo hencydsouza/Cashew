@@ -262,9 +262,9 @@ class TransactionWallet extends DataClass
     }
     map['decimals'] = Variable<int>(decimals);
     if (!nullToAbsent || homePageWidgetDisplay != null) {
-      final converter = $WalletsTable.$converterhomePageWidgetDisplayn;
-      map['home_page_widget_display'] =
-          Variable<String>(converter.toSql(homePageWidgetDisplay));
+      map['home_page_widget_display'] = Variable<String>($WalletsTable
+          .$converterhomePageWidgetDisplayn
+          .toSql(homePageWidgetDisplay));
     }
     return map;
   }
@@ -550,10 +550,9 @@ class WalletsCompanion extends UpdateCompanion<TransactionWallet> {
       map['decimals'] = Variable<int>(decimals.value);
     }
     if (homePageWidgetDisplay.present) {
-      final converter = $WalletsTable.$converterhomePageWidgetDisplayn;
-
-      map['home_page_widget_display'] =
-          Variable<String>(converter.toSql(homePageWidgetDisplay.value));
+      map['home_page_widget_display'] = Variable<String>($WalletsTable
+          .$converterhomePageWidgetDisplayn
+          .toSql(homePageWidgetDisplay.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -840,8 +839,8 @@ class TransactionCategory extends DataClass
     map['order'] = Variable<int>(order);
     map['income'] = Variable<bool>(income);
     if (!nullToAbsent || methodAdded != null) {
-      final converter = $CategoriesTable.$convertermethodAddedn;
-      map['method_added'] = Variable<int>(converter.toSql(methodAdded));
+      map['method_added'] = Variable<int>(
+          $CategoriesTable.$convertermethodAddedn.toSql(methodAdded));
     }
     if (!nullToAbsent || mainCategoryPk != null) {
       map['main_category_pk'] = Variable<String>(mainCategoryPk);
@@ -1123,9 +1122,8 @@ class CategoriesCompanion extends UpdateCompanion<TransactionCategory> {
       map['income'] = Variable<bool>(income.value);
     }
     if (methodAdded.present) {
-      final converter = $CategoriesTable.$convertermethodAddedn;
-
-      map['method_added'] = Variable<int>(converter.toSql(methodAdded.value));
+      map['method_added'] = Variable<int>(
+          $CategoriesTable.$convertermethodAddedn.toSql(methodAdded.value));
     }
     if (mainCategoryPk.present) {
       map['main_category_pk'] = Variable<String>(mainCategoryPk.value);
@@ -1461,8 +1459,7 @@ class Objective extends DataClass implements Insertable<Objective> {
     final map = <String, Expression>{};
     map['objective_pk'] = Variable<String>(objectivePk);
     {
-      final converter = $ObjectivesTable.$convertertype;
-      map['type'] = Variable<int>(converter.toSql(type));
+      map['type'] = Variable<int>($ObjectivesTable.$convertertype.toSql(type));
     }
     map['name'] = Variable<String>(name);
     map['amount'] = Variable<double>(amount);
@@ -1798,9 +1795,8 @@ class ObjectivesCompanion extends UpdateCompanion<Objective> {
       map['objective_pk'] = Variable<String>(objectivePk.value);
     }
     if (type.present) {
-      final converter = $ObjectivesTable.$convertertype;
-
-      map['type'] = Variable<int>(converter.toSql(type.value));
+      map['type'] =
+          Variable<int>($ObjectivesTable.$convertertype.toSql(type.value));
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -2528,8 +2524,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       map['period_length'] = Variable<int>(periodLength);
     }
     if (!nullToAbsent || reoccurrence != null) {
-      final converter = $TransactionsTable.$converterreoccurrencen;
-      map['reoccurrence'] = Variable<int>(converter.toSql(reoccurrence));
+      map['reoccurrence'] = Variable<int>(
+          $TransactionsTable.$converterreoccurrencen.toSql(reoccurrence));
     }
     if (!nullToAbsent || endDate != null) {
       map['end_date'] = Variable<DateTime>(endDate);
@@ -2539,8 +2535,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           Variable<bool>(upcomingTransactionNotification);
     }
     if (!nullToAbsent || type != null) {
-      final converter = $TransactionsTable.$convertertypen;
-      map['type'] = Variable<int>(converter.toSql(type));
+      map['type'] =
+          Variable<int>($TransactionsTable.$convertertypen.toSql(type));
     }
     map['paid'] = Variable<bool>(paid);
     if (!nullToAbsent || createdAnotherFutureTransaction != null) {
@@ -2549,8 +2545,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     }
     map['skip_paid'] = Variable<bool>(skipPaid);
     if (!nullToAbsent || methodAdded != null) {
-      final converter = $TransactionsTable.$convertermethodAddedn;
-      map['method_added'] = Variable<int>(converter.toSql(methodAdded));
+      map['method_added'] = Variable<int>(
+          $TransactionsTable.$convertermethodAddedn.toSql(methodAdded));
     }
     if (!nullToAbsent || transactionOwnerEmail != null) {
       map['transaction_owner_email'] = Variable<String>(transactionOwnerEmail);
@@ -2566,8 +2562,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       map['shared_old_key'] = Variable<String>(sharedOldKey);
     }
     if (!nullToAbsent || sharedStatus != null) {
-      final converter = $TransactionsTable.$convertersharedStatusn;
-      map['shared_status'] = Variable<int>(converter.toSql(sharedStatus));
+      map['shared_status'] = Variable<int>(
+          $TransactionsTable.$convertersharedStatusn.toSql(sharedStatus));
     }
     if (!nullToAbsent || sharedDateUpdated != null) {
       map['shared_date_updated'] = Variable<DateTime>(sharedDateUpdated);
@@ -2583,9 +2579,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       map['objective_loan_fk'] = Variable<String>(objectiveLoanFk);
     }
     if (!nullToAbsent || budgetFksExclude != null) {
-      final converter = $TransactionsTable.$converterbudgetFksExcluden;
-      map['budget_fks_exclude'] =
-          Variable<String>(converter.toSql(budgetFksExclude));
+      map['budget_fks_exclude'] = Variable<String>($TransactionsTable
+          .$converterbudgetFksExcluden
+          .toSql(budgetFksExclude));
     }
     return map;
   }
@@ -3271,9 +3267,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       map['period_length'] = Variable<int>(periodLength.value);
     }
     if (reoccurrence.present) {
-      final converter = $TransactionsTable.$converterreoccurrencen;
-
-      map['reoccurrence'] = Variable<int>(converter.toSql(reoccurrence.value));
+      map['reoccurrence'] = Variable<int>(
+          $TransactionsTable.$converterreoccurrencen.toSql(reoccurrence.value));
     }
     if (endDate.present) {
       map['end_date'] = Variable<DateTime>(endDate.value);
@@ -3283,9 +3278,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           Variable<bool>(upcomingTransactionNotification.value);
     }
     if (type.present) {
-      final converter = $TransactionsTable.$convertertypen;
-
-      map['type'] = Variable<int>(converter.toSql(type.value));
+      map['type'] =
+          Variable<int>($TransactionsTable.$convertertypen.toSql(type.value));
     }
     if (paid.present) {
       map['paid'] = Variable<bool>(paid.value);
@@ -3298,9 +3292,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       map['skip_paid'] = Variable<bool>(skipPaid.value);
     }
     if (methodAdded.present) {
-      final converter = $TransactionsTable.$convertermethodAddedn;
-
-      map['method_added'] = Variable<int>(converter.toSql(methodAdded.value));
+      map['method_added'] = Variable<int>(
+          $TransactionsTable.$convertermethodAddedn.toSql(methodAdded.value));
     }
     if (transactionOwnerEmail.present) {
       map['transaction_owner_email'] =
@@ -3317,9 +3310,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       map['shared_old_key'] = Variable<String>(sharedOldKey.value);
     }
     if (sharedStatus.present) {
-      final converter = $TransactionsTable.$convertersharedStatusn;
-
-      map['shared_status'] = Variable<int>(converter.toSql(sharedStatus.value));
+      map['shared_status'] = Variable<int>(
+          $TransactionsTable.$convertersharedStatusn.toSql(sharedStatus.value));
     }
     if (sharedDateUpdated.present) {
       map['shared_date_updated'] = Variable<DateTime>(sharedDateUpdated.value);
@@ -3335,10 +3327,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       map['objective_loan_fk'] = Variable<String>(objectiveLoanFk.value);
     }
     if (budgetFksExclude.present) {
-      final converter = $TransactionsTable.$converterbudgetFksExcluden;
-
-      map['budget_fks_exclude'] =
-          Variable<String>(converter.toSql(budgetFksExclude.value));
+      map['budget_fks_exclude'] = Variable<String>($TransactionsTable
+          .$converterbudgetFksExcluden
+          .toSql(budgetFksExclude.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3955,25 +3946,25 @@ class Budget extends DataClass implements Insertable<Budget> {
     map['start_date'] = Variable<DateTime>(startDate);
     map['end_date'] = Variable<DateTime>(endDate);
     if (!nullToAbsent || walletFks != null) {
-      final converter = $BudgetsTable.$converterwalletFksn;
-      map['wallet_fks'] = Variable<String>(converter.toSql(walletFks));
+      map['wallet_fks'] =
+          Variable<String>($BudgetsTable.$converterwalletFksn.toSql(walletFks));
     }
     if (!nullToAbsent || categoryFks != null) {
-      final converter = $BudgetsTable.$convertercategoryFksn;
-      map['category_fks'] = Variable<String>(converter.toSql(categoryFks));
+      map['category_fks'] = Variable<String>(
+          $BudgetsTable.$convertercategoryFksn.toSql(categoryFks));
     }
     if (!nullToAbsent || categoryFksExclude != null) {
-      final converter = $BudgetsTable.$convertercategoryFksExcluden;
-      map['category_fks_exclude'] =
-          Variable<String>(converter.toSql(categoryFksExclude));
+      map['category_fks_exclude'] = Variable<String>($BudgetsTable
+          .$convertercategoryFksExcluden
+          .toSql(categoryFksExclude));
     }
     map['income'] = Variable<bool>(income);
     map['archived'] = Variable<bool>(archived);
     map['added_transactions_only'] = Variable<bool>(addedTransactionsOnly);
     map['period_length'] = Variable<int>(periodLength);
     if (!nullToAbsent || reoccurrence != null) {
-      final converter = $BudgetsTable.$converterreoccurrencen;
-      map['reoccurrence'] = Variable<int>(converter.toSql(reoccurrence));
+      map['reoccurrence'] = Variable<int>(
+          $BudgetsTable.$converterreoccurrencen.toSql(reoccurrence));
     }
     map['date_created'] = Variable<DateTime>(dateCreated);
     if (!nullToAbsent || dateTimeModified != null) {
@@ -3983,34 +3974,33 @@ class Budget extends DataClass implements Insertable<Budget> {
     map['order'] = Variable<int>(order);
     map['wallet_fk'] = Variable<String>(walletFk);
     if (!nullToAbsent || budgetTransactionFilters != null) {
-      final converter = $BudgetsTable.$converterbudgetTransactionFiltersn;
-      map['budget_transaction_filters'] =
-          Variable<String>(converter.toSql(budgetTransactionFilters));
+      map['budget_transaction_filters'] = Variable<String>($BudgetsTable
+          .$converterbudgetTransactionFiltersn
+          .toSql(budgetTransactionFilters));
     }
     if (!nullToAbsent || memberTransactionFilters != null) {
-      final converter = $BudgetsTable.$convertermemberTransactionFiltersn;
-      map['member_transaction_filters'] =
-          Variable<String>(converter.toSql(memberTransactionFilters));
+      map['member_transaction_filters'] = Variable<String>($BudgetsTable
+          .$convertermemberTransactionFiltersn
+          .toSql(memberTransactionFilters));
     }
     if (!nullToAbsent || sharedKey != null) {
       map['shared_key'] = Variable<String>(sharedKey);
     }
     if (!nullToAbsent || sharedOwnerMember != null) {
-      final converter = $BudgetsTable.$convertersharedOwnerMembern;
-      map['shared_owner_member'] =
-          Variable<int>(converter.toSql(sharedOwnerMember));
+      map['shared_owner_member'] = Variable<int>(
+          $BudgetsTable.$convertersharedOwnerMembern.toSql(sharedOwnerMember));
     }
     if (!nullToAbsent || sharedDateUpdated != null) {
       map['shared_date_updated'] = Variable<DateTime>(sharedDateUpdated);
     }
     if (!nullToAbsent || sharedMembers != null) {
-      final converter = $BudgetsTable.$convertersharedMembersn;
-      map['shared_members'] = Variable<String>(converter.toSql(sharedMembers));
+      map['shared_members'] = Variable<String>(
+          $BudgetsTable.$convertersharedMembersn.toSql(sharedMembers));
     }
     if (!nullToAbsent || sharedAllMembersEver != null) {
-      final converter = $BudgetsTable.$convertersharedAllMembersEvern;
-      map['shared_all_members_ever'] =
-          Variable<String>(converter.toSql(sharedAllMembersEver));
+      map['shared_all_members_ever'] = Variable<String>($BudgetsTable
+          .$convertersharedAllMembersEvern
+          .toSql(sharedAllMembersEver));
     }
     map['is_absolute_spending_limit'] = Variable<bool>(isAbsoluteSpendingLimit);
     return map;
@@ -4580,21 +4570,17 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       map['end_date'] = Variable<DateTime>(endDate.value);
     }
     if (walletFks.present) {
-      final converter = $BudgetsTable.$converterwalletFksn;
-
-      map['wallet_fks'] = Variable<String>(converter.toSql(walletFks.value));
+      map['wallet_fks'] = Variable<String>(
+          $BudgetsTable.$converterwalletFksn.toSql(walletFks.value));
     }
     if (categoryFks.present) {
-      final converter = $BudgetsTable.$convertercategoryFksn;
-
-      map['category_fks'] =
-          Variable<String>(converter.toSql(categoryFks.value));
+      map['category_fks'] = Variable<String>(
+          $BudgetsTable.$convertercategoryFksn.toSql(categoryFks.value));
     }
     if (categoryFksExclude.present) {
-      final converter = $BudgetsTable.$convertercategoryFksExcluden;
-
-      map['category_fks_exclude'] =
-          Variable<String>(converter.toSql(categoryFksExclude.value));
+      map['category_fks_exclude'] = Variable<String>($BudgetsTable
+          .$convertercategoryFksExcluden
+          .toSql(categoryFksExclude.value));
     }
     if (income.present) {
       map['income'] = Variable<bool>(income.value);
@@ -4610,9 +4596,8 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       map['period_length'] = Variable<int>(periodLength.value);
     }
     if (reoccurrence.present) {
-      final converter = $BudgetsTable.$converterreoccurrencen;
-
-      map['reoccurrence'] = Variable<int>(converter.toSql(reoccurrence.value));
+      map['reoccurrence'] = Variable<int>(
+          $BudgetsTable.$converterreoccurrencen.toSql(reoccurrence.value));
     }
     if (dateCreated.present) {
       map['date_created'] = Variable<DateTime>(dateCreated.value);
@@ -4630,40 +4615,34 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       map['wallet_fk'] = Variable<String>(walletFk.value);
     }
     if (budgetTransactionFilters.present) {
-      final converter = $BudgetsTable.$converterbudgetTransactionFiltersn;
-
-      map['budget_transaction_filters'] =
-          Variable<String>(converter.toSql(budgetTransactionFilters.value));
+      map['budget_transaction_filters'] = Variable<String>($BudgetsTable
+          .$converterbudgetTransactionFiltersn
+          .toSql(budgetTransactionFilters.value));
     }
     if (memberTransactionFilters.present) {
-      final converter = $BudgetsTable.$convertermemberTransactionFiltersn;
-
-      map['member_transaction_filters'] =
-          Variable<String>(converter.toSql(memberTransactionFilters.value));
+      map['member_transaction_filters'] = Variable<String>($BudgetsTable
+          .$convertermemberTransactionFiltersn
+          .toSql(memberTransactionFilters.value));
     }
     if (sharedKey.present) {
       map['shared_key'] = Variable<String>(sharedKey.value);
     }
     if (sharedOwnerMember.present) {
-      final converter = $BudgetsTable.$convertersharedOwnerMembern;
-
-      map['shared_owner_member'] =
-          Variable<int>(converter.toSql(sharedOwnerMember.value));
+      map['shared_owner_member'] = Variable<int>($BudgetsTable
+          .$convertersharedOwnerMembern
+          .toSql(sharedOwnerMember.value));
     }
     if (sharedDateUpdated.present) {
       map['shared_date_updated'] = Variable<DateTime>(sharedDateUpdated.value);
     }
     if (sharedMembers.present) {
-      final converter = $BudgetsTable.$convertersharedMembersn;
-
-      map['shared_members'] =
-          Variable<String>(converter.toSql(sharedMembers.value));
+      map['shared_members'] = Variable<String>(
+          $BudgetsTable.$convertersharedMembersn.toSql(sharedMembers.value));
     }
     if (sharedAllMembersEver.present) {
-      final converter = $BudgetsTable.$convertersharedAllMembersEvern;
-
-      map['shared_all_members_ever'] =
-          Variable<String>(converter.toSql(sharedAllMembersEver.value));
+      map['shared_all_members_ever'] = Variable<String>($BudgetsTable
+          .$convertersharedAllMembersEvern
+          .toSql(sharedAllMembersEver.value));
     }
     if (isAbsoluteSpendingLimit.present) {
       map['is_absolute_spending_limit'] =
@@ -6454,8 +6433,7 @@ class DeleteLog extends DataClass implements Insertable<DeleteLog> {
     map['delete_log_pk'] = Variable<String>(deleteLogPk);
     map['entry_pk'] = Variable<String>(entryPk);
     {
-      final converter = $DeleteLogsTable.$convertertype;
-      map['type'] = Variable<int>(converter.toSql(type));
+      map['type'] = Variable<int>($DeleteLogsTable.$convertertype.toSql(type));
     }
     map['date_time_modified'] = Variable<DateTime>(dateTimeModified);
     return map;
@@ -6589,9 +6567,8 @@ class DeleteLogsCompanion extends UpdateCompanion<DeleteLog> {
       map['entry_pk'] = Variable<String>(entryPk.value);
     }
     if (type.present) {
-      final converter = $DeleteLogsTable.$convertertype;
-
-      map['type'] = Variable<int>(converter.toSql(type.value));
+      map['type'] =
+          Variable<int>($DeleteLogsTable.$convertertype.toSql(type.value));
     }
     if (dateTimeModified.present) {
       map['date_time_modified'] = Variable<DateTime>(dateTimeModified.value);
@@ -6615,6 +6592,999 @@ class DeleteLogsCompanion extends UpdateCompanion<DeleteLog> {
   }
 }
 
+class $PaymentSuggestionsTable extends PaymentSuggestions
+    with TableInfo<$PaymentSuggestionsTable, PaymentSuggestion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PaymentSuggestionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _paymentSuggestionPkMeta =
+      const VerificationMeta('paymentSuggestionPk');
+  @override
+  late final GeneratedColumn<String> paymentSuggestionPk =
+      GeneratedColumn<String>('payment_suggestion_pk', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          clientDefault: () => uuid.v4());
+  static const VerificationMeta _dateCreatedMeta =
+      const VerificationMeta('dateCreated');
+  @override
+  late final GeneratedColumn<DateTime> dateCreated = GeneratedColumn<DateTime>(
+      'date_created', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      clientDefault: () => new DateTime.now());
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+      'source', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sourceMessageIdMeta =
+      const VerificationMeta('sourceMessageId');
+  @override
+  late final GeneratedColumn<String> sourceMessageId = GeneratedColumn<String>(
+      'source_message_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _senderMeta = const VerificationMeta('sender');
+  @override
+  late final GeneratedColumn<String> sender = GeneratedColumn<String>(
+      'sender', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _rawTextMeta =
+      const VerificationMeta('rawText');
+  @override
+  late final GeneratedColumn<String> rawText = GeneratedColumn<String>(
+      'raw_text', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _dateReceivedMeta =
+      const VerificationMeta('dateReceived');
+  @override
+  late final GeneratedColumn<DateTime> dateReceived = GeneratedColumn<DateTime>(
+      'date_received', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumnWithTypeConverter<PaymentSuggestionStatus, int>
+      status = GeneratedColumn<int>('status', aliasedName, false,
+              type: DriftSqlType.int, requiredDuringInsert: true)
+          .withConverter<PaymentSuggestionStatus>(
+              $PaymentSuggestionsTable.$converterstatus);
+  static const VerificationMeta _attemptsMeta =
+      const VerificationMeta('attempts');
+  @override
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+      'attempts', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+      'amount', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _isIncomeMeta =
+      const VerificationMeta('isIncome');
+  @override
+  late final GeneratedColumn<bool> isIncome = GeneratedColumn<bool>(
+      'is_income', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_income" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _merchantMeta =
+      const VerificationMeta('merchant');
+  @override
+  late final GeneratedColumn<String> merchant = GeneratedColumn<String>(
+      'merchant', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _categoryFkMeta =
+      const VerificationMeta('categoryFk');
+  @override
+  late final GeneratedColumn<String> categoryFk = GeneratedColumn<String>(
+      'category_fk', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _walletFkMeta =
+      const VerificationMeta('walletFk');
+  @override
+  late final GeneratedColumn<String> walletFk = GeneratedColumn<String>(
+      'wallet_fk', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _accountHintMeta =
+      const VerificationMeta('accountHint');
+  @override
+  late final GeneratedColumn<String> accountHint = GeneratedColumn<String>(
+      'account_hint', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _currencyMeta =
+      const VerificationMeta('currency');
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+      'currency', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _referenceIdMeta =
+      const VerificationMeta('referenceId');
+  @override
+  late final GeneratedColumn<String> referenceId = GeneratedColumn<String>(
+      'reference_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _confidenceMeta =
+      const VerificationMeta('confidence');
+  @override
+  late final GeneratedColumn<double> confidence = GeneratedColumn<double>(
+      'confidence', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _possibleDuplicateMeta =
+      const VerificationMeta('possibleDuplicate');
+  @override
+  late final GeneratedColumn<bool> possibleDuplicate = GeneratedColumn<bool>(
+      'possible_duplicate', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("possible_duplicate" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _transactionFkMeta =
+      const VerificationMeta('transactionFk');
+  @override
+  late final GeneratedColumn<String> transactionFk = GeneratedColumn<String>(
+      'transaction_fk', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        paymentSuggestionPk,
+        dateCreated,
+        source,
+        sourceMessageId,
+        sender,
+        rawText,
+        dateReceived,
+        status,
+        attempts,
+        amount,
+        isIncome,
+        title,
+        merchant,
+        categoryFk,
+        walletFk,
+        accountHint,
+        currency,
+        referenceId,
+        confidence,
+        possibleDuplicate,
+        transactionFk,
+        kind
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'payment_suggestions';
+  @override
+  VerificationContext validateIntegrity(Insertable<PaymentSuggestion> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('payment_suggestion_pk')) {
+      context.handle(
+          _paymentSuggestionPkMeta,
+          paymentSuggestionPk.isAcceptableOrUnknown(
+              data['payment_suggestion_pk']!, _paymentSuggestionPkMeta));
+    }
+    if (data.containsKey('date_created')) {
+      context.handle(
+          _dateCreatedMeta,
+          dateCreated.isAcceptableOrUnknown(
+              data['date_created']!, _dateCreatedMeta));
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta,
+          source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('source_message_id')) {
+      context.handle(
+          _sourceMessageIdMeta,
+          sourceMessageId.isAcceptableOrUnknown(
+              data['source_message_id']!, _sourceMessageIdMeta));
+    } else if (isInserting) {
+      context.missing(_sourceMessageIdMeta);
+    }
+    if (data.containsKey('sender')) {
+      context.handle(_senderMeta,
+          sender.isAcceptableOrUnknown(data['sender']!, _senderMeta));
+    }
+    if (data.containsKey('raw_text')) {
+      context.handle(_rawTextMeta,
+          rawText.isAcceptableOrUnknown(data['raw_text']!, _rawTextMeta));
+    }
+    if (data.containsKey('date_received')) {
+      context.handle(
+          _dateReceivedMeta,
+          dateReceived.isAcceptableOrUnknown(
+              data['date_received']!, _dateReceivedMeta));
+    } else if (isInserting) {
+      context.missing(_dateReceivedMeta);
+    }
+    context.handle(_statusMeta, const VerificationResult.success());
+    if (data.containsKey('attempts')) {
+      context.handle(_attemptsMeta,
+          attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta));
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta,
+          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    }
+    if (data.containsKey('is_income')) {
+      context.handle(_isIncomeMeta,
+          isIncome.isAcceptableOrUnknown(data['is_income']!, _isIncomeMeta));
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    }
+    if (data.containsKey('merchant')) {
+      context.handle(_merchantMeta,
+          merchant.isAcceptableOrUnknown(data['merchant']!, _merchantMeta));
+    }
+    if (data.containsKey('category_fk')) {
+      context.handle(
+          _categoryFkMeta,
+          categoryFk.isAcceptableOrUnknown(
+              data['category_fk']!, _categoryFkMeta));
+    }
+    if (data.containsKey('wallet_fk')) {
+      context.handle(_walletFkMeta,
+          walletFk.isAcceptableOrUnknown(data['wallet_fk']!, _walletFkMeta));
+    }
+    if (data.containsKey('account_hint')) {
+      context.handle(
+          _accountHintMeta,
+          accountHint.isAcceptableOrUnknown(
+              data['account_hint']!, _accountHintMeta));
+    }
+    if (data.containsKey('currency')) {
+      context.handle(_currencyMeta,
+          currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta));
+    }
+    if (data.containsKey('reference_id')) {
+      context.handle(
+          _referenceIdMeta,
+          referenceId.isAcceptableOrUnknown(
+              data['reference_id']!, _referenceIdMeta));
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+          _confidenceMeta,
+          confidence.isAcceptableOrUnknown(
+              data['confidence']!, _confidenceMeta));
+    }
+    if (data.containsKey('possible_duplicate')) {
+      context.handle(
+          _possibleDuplicateMeta,
+          possibleDuplicate.isAcceptableOrUnknown(
+              data['possible_duplicate']!, _possibleDuplicateMeta));
+    }
+    if (data.containsKey('transaction_fk')) {
+      context.handle(
+          _transactionFkMeta,
+          transactionFk.isAcceptableOrUnknown(
+              data['transaction_fk']!, _transactionFkMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {paymentSuggestionPk};
+  @override
+  PaymentSuggestion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PaymentSuggestion(
+      paymentSuggestionPk: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}payment_suggestion_pk'])!,
+      dateCreated: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}date_created'])!,
+      source: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
+      sourceMessageId: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}source_message_id'])!,
+      sender: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sender']),
+      rawText: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}raw_text']),
+      dateReceived: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}date_received'])!,
+      status: $PaymentSuggestionsTable.$converterstatus.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}status'])!),
+      attempts: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}attempts'])!,
+      amount: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}amount']),
+      isIncome: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_income'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title']),
+      merchant: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}merchant']),
+      categoryFk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}category_fk']),
+      walletFk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}wallet_fk']),
+      accountHint: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}account_hint']),
+      currency: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}currency']),
+      referenceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}reference_id']),
+      confidence: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}confidence']),
+      possibleDuplicate: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}possible_duplicate'])!,
+      transactionFk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}transaction_fk']),
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind']),
+    );
+  }
+
+  @override
+  $PaymentSuggestionsTable createAlias(String alias) {
+    return $PaymentSuggestionsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<PaymentSuggestionStatus, int, int>
+      $converterstatus = const EnumIndexConverter<PaymentSuggestionStatus>(
+          PaymentSuggestionStatus.values);
+}
+
+class PaymentSuggestion extends DataClass
+    implements Insertable<PaymentSuggestion> {
+  final String paymentSuggestionPk;
+  final DateTime dateCreated;
+  final String source;
+  final String sourceMessageId;
+  final String? sender;
+  final String? rawText;
+  final DateTime dateReceived;
+  final PaymentSuggestionStatus status;
+  final int attempts;
+  final double? amount;
+  final bool isIncome;
+  final String? title;
+  final String? merchant;
+  final String? categoryFk;
+  final String? walletFk;
+  final String? accountHint;
+  final String? currency;
+  final String? referenceId;
+  final double? confidence;
+  final bool possibleDuplicate;
+  final String? transactionFk;
+  final String? kind;
+  const PaymentSuggestion(
+      {required this.paymentSuggestionPk,
+      required this.dateCreated,
+      required this.source,
+      required this.sourceMessageId,
+      this.sender,
+      this.rawText,
+      required this.dateReceived,
+      required this.status,
+      required this.attempts,
+      this.amount,
+      required this.isIncome,
+      this.title,
+      this.merchant,
+      this.categoryFk,
+      this.walletFk,
+      this.accountHint,
+      this.currency,
+      this.referenceId,
+      this.confidence,
+      required this.possibleDuplicate,
+      this.transactionFk,
+      this.kind});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['payment_suggestion_pk'] = Variable<String>(paymentSuggestionPk);
+    map['date_created'] = Variable<DateTime>(dateCreated);
+    map['source'] = Variable<String>(source);
+    map['source_message_id'] = Variable<String>(sourceMessageId);
+    if (!nullToAbsent || sender != null) {
+      map['sender'] = Variable<String>(sender);
+    }
+    if (!nullToAbsent || rawText != null) {
+      map['raw_text'] = Variable<String>(rawText);
+    }
+    map['date_received'] = Variable<DateTime>(dateReceived);
+    {
+      map['status'] = Variable<int>(
+          $PaymentSuggestionsTable.$converterstatus.toSql(status));
+    }
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<double>(amount);
+    }
+    map['is_income'] = Variable<bool>(isIncome);
+    if (!nullToAbsent || title != null) {
+      map['title'] = Variable<String>(title);
+    }
+    if (!nullToAbsent || merchant != null) {
+      map['merchant'] = Variable<String>(merchant);
+    }
+    if (!nullToAbsent || categoryFk != null) {
+      map['category_fk'] = Variable<String>(categoryFk);
+    }
+    if (!nullToAbsent || walletFk != null) {
+      map['wallet_fk'] = Variable<String>(walletFk);
+    }
+    if (!nullToAbsent || accountHint != null) {
+      map['account_hint'] = Variable<String>(accountHint);
+    }
+    if (!nullToAbsent || currency != null) {
+      map['currency'] = Variable<String>(currency);
+    }
+    if (!nullToAbsent || referenceId != null) {
+      map['reference_id'] = Variable<String>(referenceId);
+    }
+    if (!nullToAbsent || confidence != null) {
+      map['confidence'] = Variable<double>(confidence);
+    }
+    map['possible_duplicate'] = Variable<bool>(possibleDuplicate);
+    if (!nullToAbsent || transactionFk != null) {
+      map['transaction_fk'] = Variable<String>(transactionFk);
+    }
+    if (!nullToAbsent || kind != null) {
+      map['kind'] = Variable<String>(kind);
+    }
+    return map;
+  }
+
+  PaymentSuggestionsCompanion toCompanion(bool nullToAbsent) {
+    return PaymentSuggestionsCompanion(
+      paymentSuggestionPk: Value(paymentSuggestionPk),
+      dateCreated: Value(dateCreated),
+      source: Value(source),
+      sourceMessageId: Value(sourceMessageId),
+      sender:
+          sender == null && nullToAbsent ? const Value.absent() : Value(sender),
+      rawText: rawText == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawText),
+      dateReceived: Value(dateReceived),
+      status: Value(status),
+      attempts: Value(attempts),
+      amount:
+          amount == null && nullToAbsent ? const Value.absent() : Value(amount),
+      isIncome: Value(isIncome),
+      title:
+          title == null && nullToAbsent ? const Value.absent() : Value(title),
+      merchant: merchant == null && nullToAbsent
+          ? const Value.absent()
+          : Value(merchant),
+      categoryFk: categoryFk == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryFk),
+      walletFk: walletFk == null && nullToAbsent
+          ? const Value.absent()
+          : Value(walletFk),
+      accountHint: accountHint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountHint),
+      currency: currency == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currency),
+      referenceId: referenceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(referenceId),
+      confidence: confidence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(confidence),
+      possibleDuplicate: Value(possibleDuplicate),
+      transactionFk: transactionFk == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionFk),
+      kind: kind == null && nullToAbsent ? const Value.absent() : Value(kind),
+    );
+  }
+
+  factory PaymentSuggestion.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PaymentSuggestion(
+      paymentSuggestionPk:
+          serializer.fromJson<String>(json['paymentSuggestionPk']),
+      dateCreated: serializer.fromJson<DateTime>(json['dateCreated']),
+      source: serializer.fromJson<String>(json['source']),
+      sourceMessageId: serializer.fromJson<String>(json['sourceMessageId']),
+      sender: serializer.fromJson<String?>(json['sender']),
+      rawText: serializer.fromJson<String?>(json['rawText']),
+      dateReceived: serializer.fromJson<DateTime>(json['dateReceived']),
+      status: $PaymentSuggestionsTable.$converterstatus
+          .fromJson(serializer.fromJson<int>(json['status'])),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      amount: serializer.fromJson<double?>(json['amount']),
+      isIncome: serializer.fromJson<bool>(json['isIncome']),
+      title: serializer.fromJson<String?>(json['title']),
+      merchant: serializer.fromJson<String?>(json['merchant']),
+      categoryFk: serializer.fromJson<String?>(json['categoryFk']),
+      walletFk: serializer.fromJson<String?>(json['walletFk']),
+      accountHint: serializer.fromJson<String?>(json['accountHint']),
+      currency: serializer.fromJson<String?>(json['currency']),
+      referenceId: serializer.fromJson<String?>(json['referenceId']),
+      confidence: serializer.fromJson<double?>(json['confidence']),
+      possibleDuplicate: serializer.fromJson<bool>(json['possibleDuplicate']),
+      transactionFk: serializer.fromJson<String?>(json['transactionFk']),
+      kind: serializer.fromJson<String?>(json['kind']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'paymentSuggestionPk': serializer.toJson<String>(paymentSuggestionPk),
+      'dateCreated': serializer.toJson<DateTime>(dateCreated),
+      'source': serializer.toJson<String>(source),
+      'sourceMessageId': serializer.toJson<String>(sourceMessageId),
+      'sender': serializer.toJson<String?>(sender),
+      'rawText': serializer.toJson<String?>(rawText),
+      'dateReceived': serializer.toJson<DateTime>(dateReceived),
+      'status': serializer.toJson<int>(
+          $PaymentSuggestionsTable.$converterstatus.toJson(status)),
+      'attempts': serializer.toJson<int>(attempts),
+      'amount': serializer.toJson<double?>(amount),
+      'isIncome': serializer.toJson<bool>(isIncome),
+      'title': serializer.toJson<String?>(title),
+      'merchant': serializer.toJson<String?>(merchant),
+      'categoryFk': serializer.toJson<String?>(categoryFk),
+      'walletFk': serializer.toJson<String?>(walletFk),
+      'accountHint': serializer.toJson<String?>(accountHint),
+      'currency': serializer.toJson<String?>(currency),
+      'referenceId': serializer.toJson<String?>(referenceId),
+      'confidence': serializer.toJson<double?>(confidence),
+      'possibleDuplicate': serializer.toJson<bool>(possibleDuplicate),
+      'transactionFk': serializer.toJson<String?>(transactionFk),
+      'kind': serializer.toJson<String?>(kind),
+    };
+  }
+
+  PaymentSuggestion copyWith(
+          {String? paymentSuggestionPk,
+          DateTime? dateCreated,
+          String? source,
+          String? sourceMessageId,
+          Value<String?> sender = const Value.absent(),
+          Value<String?> rawText = const Value.absent(),
+          DateTime? dateReceived,
+          PaymentSuggestionStatus? status,
+          int? attempts,
+          Value<double?> amount = const Value.absent(),
+          bool? isIncome,
+          Value<String?> title = const Value.absent(),
+          Value<String?> merchant = const Value.absent(),
+          Value<String?> categoryFk = const Value.absent(),
+          Value<String?> walletFk = const Value.absent(),
+          Value<String?> accountHint = const Value.absent(),
+          Value<String?> currency = const Value.absent(),
+          Value<String?> referenceId = const Value.absent(),
+          Value<double?> confidence = const Value.absent(),
+          bool? possibleDuplicate,
+          Value<String?> transactionFk = const Value.absent(),
+          Value<String?> kind = const Value.absent()}) =>
+      PaymentSuggestion(
+        paymentSuggestionPk: paymentSuggestionPk ?? this.paymentSuggestionPk,
+        dateCreated: dateCreated ?? this.dateCreated,
+        source: source ?? this.source,
+        sourceMessageId: sourceMessageId ?? this.sourceMessageId,
+        sender: sender.present ? sender.value : this.sender,
+        rawText: rawText.present ? rawText.value : this.rawText,
+        dateReceived: dateReceived ?? this.dateReceived,
+        status: status ?? this.status,
+        attempts: attempts ?? this.attempts,
+        amount: amount.present ? amount.value : this.amount,
+        isIncome: isIncome ?? this.isIncome,
+        title: title.present ? title.value : this.title,
+        merchant: merchant.present ? merchant.value : this.merchant,
+        categoryFk: categoryFk.present ? categoryFk.value : this.categoryFk,
+        walletFk: walletFk.present ? walletFk.value : this.walletFk,
+        accountHint: accountHint.present ? accountHint.value : this.accountHint,
+        currency: currency.present ? currency.value : this.currency,
+        referenceId: referenceId.present ? referenceId.value : this.referenceId,
+        confidence: confidence.present ? confidence.value : this.confidence,
+        possibleDuplicate: possibleDuplicate ?? this.possibleDuplicate,
+        transactionFk:
+            transactionFk.present ? transactionFk.value : this.transactionFk,
+        kind: kind.present ? kind.value : this.kind,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('PaymentSuggestion(')
+          ..write('paymentSuggestionPk: $paymentSuggestionPk, ')
+          ..write('dateCreated: $dateCreated, ')
+          ..write('source: $source, ')
+          ..write('sourceMessageId: $sourceMessageId, ')
+          ..write('sender: $sender, ')
+          ..write('rawText: $rawText, ')
+          ..write('dateReceived: $dateReceived, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('amount: $amount, ')
+          ..write('isIncome: $isIncome, ')
+          ..write('title: $title, ')
+          ..write('merchant: $merchant, ')
+          ..write('categoryFk: $categoryFk, ')
+          ..write('walletFk: $walletFk, ')
+          ..write('accountHint: $accountHint, ')
+          ..write('currency: $currency, ')
+          ..write('referenceId: $referenceId, ')
+          ..write('confidence: $confidence, ')
+          ..write('possibleDuplicate: $possibleDuplicate, ')
+          ..write('transactionFk: $transactionFk, ')
+          ..write('kind: $kind')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+        paymentSuggestionPk,
+        dateCreated,
+        source,
+        sourceMessageId,
+        sender,
+        rawText,
+        dateReceived,
+        status,
+        attempts,
+        amount,
+        isIncome,
+        title,
+        merchant,
+        categoryFk,
+        walletFk,
+        accountHint,
+        currency,
+        referenceId,
+        confidence,
+        possibleDuplicate,
+        transactionFk,
+        kind
+      ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PaymentSuggestion &&
+          other.paymentSuggestionPk == this.paymentSuggestionPk &&
+          other.dateCreated == this.dateCreated &&
+          other.source == this.source &&
+          other.sourceMessageId == this.sourceMessageId &&
+          other.sender == this.sender &&
+          other.rawText == this.rawText &&
+          other.dateReceived == this.dateReceived &&
+          other.status == this.status &&
+          other.attempts == this.attempts &&
+          other.amount == this.amount &&
+          other.isIncome == this.isIncome &&
+          other.title == this.title &&
+          other.merchant == this.merchant &&
+          other.categoryFk == this.categoryFk &&
+          other.walletFk == this.walletFk &&
+          other.accountHint == this.accountHint &&
+          other.currency == this.currency &&
+          other.referenceId == this.referenceId &&
+          other.confidence == this.confidence &&
+          other.possibleDuplicate == this.possibleDuplicate &&
+          other.transactionFk == this.transactionFk &&
+          other.kind == this.kind);
+}
+
+class PaymentSuggestionsCompanion extends UpdateCompanion<PaymentSuggestion> {
+  final Value<String> paymentSuggestionPk;
+  final Value<DateTime> dateCreated;
+  final Value<String> source;
+  final Value<String> sourceMessageId;
+  final Value<String?> sender;
+  final Value<String?> rawText;
+  final Value<DateTime> dateReceived;
+  final Value<PaymentSuggestionStatus> status;
+  final Value<int> attempts;
+  final Value<double?> amount;
+  final Value<bool> isIncome;
+  final Value<String?> title;
+  final Value<String?> merchant;
+  final Value<String?> categoryFk;
+  final Value<String?> walletFk;
+  final Value<String?> accountHint;
+  final Value<String?> currency;
+  final Value<String?> referenceId;
+  final Value<double?> confidence;
+  final Value<bool> possibleDuplicate;
+  final Value<String?> transactionFk;
+  final Value<String?> kind;
+  final Value<int> rowid;
+  const PaymentSuggestionsCompanion({
+    this.paymentSuggestionPk = const Value.absent(),
+    this.dateCreated = const Value.absent(),
+    this.source = const Value.absent(),
+    this.sourceMessageId = const Value.absent(),
+    this.sender = const Value.absent(),
+    this.rawText = const Value.absent(),
+    this.dateReceived = const Value.absent(),
+    this.status = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.isIncome = const Value.absent(),
+    this.title = const Value.absent(),
+    this.merchant = const Value.absent(),
+    this.categoryFk = const Value.absent(),
+    this.walletFk = const Value.absent(),
+    this.accountHint = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.referenceId = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.possibleDuplicate = const Value.absent(),
+    this.transactionFk = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PaymentSuggestionsCompanion.insert({
+    this.paymentSuggestionPk = const Value.absent(),
+    this.dateCreated = const Value.absent(),
+    required String source,
+    required String sourceMessageId,
+    this.sender = const Value.absent(),
+    this.rawText = const Value.absent(),
+    required DateTime dateReceived,
+    required PaymentSuggestionStatus status,
+    this.attempts = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.isIncome = const Value.absent(),
+    this.title = const Value.absent(),
+    this.merchant = const Value.absent(),
+    this.categoryFk = const Value.absent(),
+    this.walletFk = const Value.absent(),
+    this.accountHint = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.referenceId = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.possibleDuplicate = const Value.absent(),
+    this.transactionFk = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : source = Value(source),
+        sourceMessageId = Value(sourceMessageId),
+        dateReceived = Value(dateReceived),
+        status = Value(status);
+  static Insertable<PaymentSuggestion> custom({
+    Expression<String>? paymentSuggestionPk,
+    Expression<DateTime>? dateCreated,
+    Expression<String>? source,
+    Expression<String>? sourceMessageId,
+    Expression<String>? sender,
+    Expression<String>? rawText,
+    Expression<DateTime>? dateReceived,
+    Expression<int>? status,
+    Expression<int>? attempts,
+    Expression<double>? amount,
+    Expression<bool>? isIncome,
+    Expression<String>? title,
+    Expression<String>? merchant,
+    Expression<String>? categoryFk,
+    Expression<String>? walletFk,
+    Expression<String>? accountHint,
+    Expression<String>? currency,
+    Expression<String>? referenceId,
+    Expression<double>? confidence,
+    Expression<bool>? possibleDuplicate,
+    Expression<String>? transactionFk,
+    Expression<String>? kind,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (paymentSuggestionPk != null)
+        'payment_suggestion_pk': paymentSuggestionPk,
+      if (dateCreated != null) 'date_created': dateCreated,
+      if (source != null) 'source': source,
+      if (sourceMessageId != null) 'source_message_id': sourceMessageId,
+      if (sender != null) 'sender': sender,
+      if (rawText != null) 'raw_text': rawText,
+      if (dateReceived != null) 'date_received': dateReceived,
+      if (status != null) 'status': status,
+      if (attempts != null) 'attempts': attempts,
+      if (amount != null) 'amount': amount,
+      if (isIncome != null) 'is_income': isIncome,
+      if (title != null) 'title': title,
+      if (merchant != null) 'merchant': merchant,
+      if (categoryFk != null) 'category_fk': categoryFk,
+      if (walletFk != null) 'wallet_fk': walletFk,
+      if (accountHint != null) 'account_hint': accountHint,
+      if (currency != null) 'currency': currency,
+      if (referenceId != null) 'reference_id': referenceId,
+      if (confidence != null) 'confidence': confidence,
+      if (possibleDuplicate != null) 'possible_duplicate': possibleDuplicate,
+      if (transactionFk != null) 'transaction_fk': transactionFk,
+      if (kind != null) 'kind': kind,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PaymentSuggestionsCompanion copyWith(
+      {Value<String>? paymentSuggestionPk,
+      Value<DateTime>? dateCreated,
+      Value<String>? source,
+      Value<String>? sourceMessageId,
+      Value<String?>? sender,
+      Value<String?>? rawText,
+      Value<DateTime>? dateReceived,
+      Value<PaymentSuggestionStatus>? status,
+      Value<int>? attempts,
+      Value<double?>? amount,
+      Value<bool>? isIncome,
+      Value<String?>? title,
+      Value<String?>? merchant,
+      Value<String?>? categoryFk,
+      Value<String?>? walletFk,
+      Value<String?>? accountHint,
+      Value<String?>? currency,
+      Value<String?>? referenceId,
+      Value<double?>? confidence,
+      Value<bool>? possibleDuplicate,
+      Value<String?>? transactionFk,
+      Value<String?>? kind,
+      Value<int>? rowid}) {
+    return PaymentSuggestionsCompanion(
+      paymentSuggestionPk: paymentSuggestionPk ?? this.paymentSuggestionPk,
+      dateCreated: dateCreated ?? this.dateCreated,
+      source: source ?? this.source,
+      sourceMessageId: sourceMessageId ?? this.sourceMessageId,
+      sender: sender ?? this.sender,
+      rawText: rawText ?? this.rawText,
+      dateReceived: dateReceived ?? this.dateReceived,
+      status: status ?? this.status,
+      attempts: attempts ?? this.attempts,
+      amount: amount ?? this.amount,
+      isIncome: isIncome ?? this.isIncome,
+      title: title ?? this.title,
+      merchant: merchant ?? this.merchant,
+      categoryFk: categoryFk ?? this.categoryFk,
+      walletFk: walletFk ?? this.walletFk,
+      accountHint: accountHint ?? this.accountHint,
+      currency: currency ?? this.currency,
+      referenceId: referenceId ?? this.referenceId,
+      confidence: confidence ?? this.confidence,
+      possibleDuplicate: possibleDuplicate ?? this.possibleDuplicate,
+      transactionFk: transactionFk ?? this.transactionFk,
+      kind: kind ?? this.kind,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (paymentSuggestionPk.present) {
+      map['payment_suggestion_pk'] =
+          Variable<String>(paymentSuggestionPk.value);
+    }
+    if (dateCreated.present) {
+      map['date_created'] = Variable<DateTime>(dateCreated.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (sourceMessageId.present) {
+      map['source_message_id'] = Variable<String>(sourceMessageId.value);
+    }
+    if (sender.present) {
+      map['sender'] = Variable<String>(sender.value);
+    }
+    if (rawText.present) {
+      map['raw_text'] = Variable<String>(rawText.value);
+    }
+    if (dateReceived.present) {
+      map['date_received'] = Variable<DateTime>(dateReceived.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<int>(
+          $PaymentSuggestionsTable.$converterstatus.toSql(status.value));
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (isIncome.present) {
+      map['is_income'] = Variable<bool>(isIncome.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (merchant.present) {
+      map['merchant'] = Variable<String>(merchant.value);
+    }
+    if (categoryFk.present) {
+      map['category_fk'] = Variable<String>(categoryFk.value);
+    }
+    if (walletFk.present) {
+      map['wallet_fk'] = Variable<String>(walletFk.value);
+    }
+    if (accountHint.present) {
+      map['account_hint'] = Variable<String>(accountHint.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (referenceId.present) {
+      map['reference_id'] = Variable<String>(referenceId.value);
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<double>(confidence.value);
+    }
+    if (possibleDuplicate.present) {
+      map['possible_duplicate'] = Variable<bool>(possibleDuplicate.value);
+    }
+    if (transactionFk.present) {
+      map['transaction_fk'] = Variable<String>(transactionFk.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PaymentSuggestionsCompanion(')
+          ..write('paymentSuggestionPk: $paymentSuggestionPk, ')
+          ..write('dateCreated: $dateCreated, ')
+          ..write('source: $source, ')
+          ..write('sourceMessageId: $sourceMessageId, ')
+          ..write('sender: $sender, ')
+          ..write('rawText: $rawText, ')
+          ..write('dateReceived: $dateReceived, ')
+          ..write('status: $status, ')
+          ..write('attempts: $attempts, ')
+          ..write('amount: $amount, ')
+          ..write('isIncome: $isIncome, ')
+          ..write('title: $title, ')
+          ..write('merchant: $merchant, ')
+          ..write('categoryFk: $categoryFk, ')
+          ..write('walletFk: $walletFk, ')
+          ..write('accountHint: $accountHint, ')
+          ..write('currency: $currency, ')
+          ..write('referenceId: $referenceId, ')
+          ..write('confidence: $confidence, ')
+          ..write('possibleDuplicate: $possibleDuplicate, ')
+          ..write('transactionFk: $transactionFk, ')
+          ..write('kind: $kind, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   late final $WalletsTable wallets = $WalletsTable(this);
@@ -6630,6 +7600,8 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
   late final $ScannerTemplatesTable scannerTemplates =
       $ScannerTemplatesTable(this);
   late final $DeleteLogsTable deleteLogs = $DeleteLogsTable(this);
+  late final $PaymentSuggestionsTable paymentSuggestions =
+      $PaymentSuggestionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6644,6 +7616,7 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         associatedTitles,
         appSettings,
         scannerTemplates,
-        deleteLogs
+        deleteLogs,
+        paymentSuggestions
       ];
 }

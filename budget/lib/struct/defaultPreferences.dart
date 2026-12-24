@@ -183,6 +183,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "aiModel": "",
     "aiAllowSuggestions": false,
     "aiAllowChat": false,
+    "paymentSuggestionsSmsLastScan": 0, // ms; SMS newer than this are still to be scanned
     "aiDisabledTools": [], // names of AI tools switched off in the tool catalog
     // Tracing (Langfuse): sends chat content to the server below, so it is off by default.
     // The secret key is in secure storage, not here.

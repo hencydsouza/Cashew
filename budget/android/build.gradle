@@ -33,6 +33,11 @@ subprojects {
 }
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+// Keep this in its own block. A plugin that sorts before "app" (another_telephony) otherwise
+// evaluates :app before its build folder is set; the default shrinker rules then go missing
+// and R8 strips code that flutter_secure_storage needs (crash when the AI key is read).
+subprojects {
     project.evaluationDependsOn(':app')
 }
 

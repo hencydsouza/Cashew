@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="com.budget.tracker_app">
   <uses-permission android:name="android.permission.INTERNET"/>
+  <!-- AI payment suggestions: off by default, asked for when the user switches them on -->
+  <uses-permission android:name="android.permission.READ_SMS"/>
+  <!-- Added by another_telephony, not used by Pecan -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove"/>
   <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="com.android.vending.BILLING" />

@@ -1,0 +1,113 @@
+import 'package:budget/struct/paymentSuggestions.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _hdfc =
+    "Rs.450.00 debited from A/c XX1234 on 24-12-26 to SWIGGY. UPI Ref No 434312345678. Not you? Call 18002586161";
+const _sbi =
+    "Dear UPI user A/C X1234 debited by 450.0 on 24Dec26 trf to SWIGGY Refno 434312345678. If not u? call 1800111109. -SBI";
+
+void main() {
+  test("payment alerts pass the privacy gate, OTPs, promos and chats do not", () {
+    expect(looksLikePayment(_hdfc), isTrue);
+    expect(looksLikePayment(_sbi), isTrue); // no currency symbol, but names the account
+    expect(
+        looksLikePayment(
+            "123456 is your OTP for txn of Rs 450 at SWIGGY. Do not share it with anyone."),
+        isFalse);
+    expect(looksLikePayment("Flat 50% off on your next order! Use code SAVE50"),
+        isFalse);
+    expect(looksLikePayment("Hey are we still on for dinner?"), isFalse);
+  });
+
+  test("the reference number is read, a phone number is not", () {
+    expect(paymentReferenceId(_hdfc), "434312345678");
+    expect(paymentReferenceId(_sbi), "434312345678");
+    expect(paymentReferenceId("Paid Rs 20. Call 1800111109 for help"), isNull);
+  });
+
+  test("two sources for one payment collapse, different payments do not", () {
+    final t = DateTime(2026, 12, 24, 13, 42);
+    PaymentMatch match({
+      double amountB = 450,
+      bool isIncomeB = false,
+      Duration later = const Duration(minutes: 1),
+      String? payeeA = "Swiggy",
+      String? payeeB = "SWIGGY LTD",
+      String? referenceA,
+      String? referenceB,
+    }) =>
+        matchPayments(
+          amountA: 450,
+          isIncomeA: false,
+          timeA: t,
+          payeeA: payeeA,
+          referenceA: referenceA,
+          amountB: amountB,
+          isIncomeB: isIncomeB,
+          timeB: t.add(later),
+          payeeB: payeeB,
+          referenceB: referenceB,
+        );
+
+    expect(match(), PaymentMatch.same);
+    expect(match(payeeB: null), PaymentMatch.same);
+    expect(match(payeeB: "Zomato"), PaymentMatch.possibleDuplicate);
+    expect(match(amountB: 451), PaymentMatch.different);
+    expect(match(isIncomeB: true), PaymentMatch.different);
+    expect(match(later: const Duration(minutes: 6)), PaymentMatch.different);
+    expect(match(referenceA: "1", referenceB: "1", amountB: 9), PaymentMatch.same);
+    expect(match(referenceA: "1", referenceB: "2"), PaymentMatch.different);
+    expect(match(referenceA: "1"), PaymentMatch.same); // only one side has a reference
+  });
+
+  group("model reply", () {
+    Map<String, dynamic> reply([Map<String, dynamic> changes = const {}]) => {
+          "is_payment": true,
+          "amount": "1,234.50",
+          "direction": "expense",
+          "title": "Swiggy",
+          "merchant": "SWIGGY",
+          "category_id": "food",
+          "wallet_id": "hdfc",
+          "confidence": 0.9,
+          ...changes,
+        };
+    SuggestionFields parse(Map<String, dynamic> json) => parseSuggestionReply(
+        json,
+        categoryPks: {"food"},
+        walletPks: {"hdfc"});
+
+    test("a good reply can be added in one tap", () {
+      final s = parse(reply());
+      expect(s.amount, 1234.5);
+      expect(s.isIncome, isFalse);
+      expect(s.categoryFk, "food");
+      expect(s.walletFk, "hdfc");
+      expect(s.canAddDirectly, isTrue);
+      expect(s.needsCheck, isFalse);
+      expect(s.isCardBill, isFalse);
+      expect(parse(reply({"kind": "card_bill"})).isCardBill, isTrue);
+      expect(parse(reply({"kind": "subscription"})).isRecurring, isTrue);
+      expect(parse(reply({"account_hint": "A/c XX1234"})).accountHint, "1234");
+      expect(parse(reply({"account_hint": "UPI"})).accountHint, "upi");
+    });
+
+    test("an unknown category or wallet is dropped, not trusted", () {
+      final s = parse(reply({"category_id": "made-up", "wallet_id": "nope"}));
+      expect(s.categoryFk, isNull);
+      expect(s.walletFk, isNull);
+      expect(s.canAddDirectly, isFalse);
+    });
+
+    test("low confidence asks for a check, not-a-payment is a final answer", () {
+      expect(parse(reply({"confidence": 0.3})).needsCheck, isTrue);
+      expect(parse({"is_payment": false}).isPayment, isFalse);
+    });
+
+    test("a payment without a usable amount or direction fails", () {
+      expect(() => parse(reply({"amount": "n/a"})), throwsFormatException);
+      expect(() => parse(reply({"amount": 0})), throwsFormatException);
+      expect(() => parse(reply({"direction": "maybe"})), throwsFormatException);
+    });
+  });
+}

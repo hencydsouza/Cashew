@@ -1,6 +1,6 @@
 # AI payment suggestions from SMS and notifications
 
-Status: design approved by the owner ("fine fine"), not yet planned or built. Date: 2026-12-18. Platform: Android only.
+Status: design approved by the owner ("fine fine"). First version built 2026-12-24 on `feat/payment-suggestions`, unit-tested only (see "Built so far" at the end). Date: 2026-12-18. Platform: Android only.
 
 Depends on the shared AI layer in `2026-12-18-ai-foundation-design.md`: the OpenAI-compatible client, the AI settings screen and the secure key storage described under "AI call" and "Configuration" below are built once there and used here.
 
@@ -141,6 +141,20 @@ These came out of the design review and are my decisions, not the owner's.
 2. On a real phone: backfill, catch-up scan, live SMS receive, notification capture, and permission denial handling.
 3. Unit tests for the prefilter, dedupe key, output parsing and the OpenAI-compatible client against a fake endpoint.
 4. Manual check that the API key is absent from `userSettings`, the database file and a Drive backup export.
+
+## Built so far (2026-12-24)
+
+- Approach C holds: `another_telephony` 0.4.1 compiles on the pinned toolchain. Its location permission is removed in the manifest; only `READ_SMS` is added.
+- Sources: SMS inbox catch-up on start and resume (30 day backfill, 2 minute cooldown, 20 messages per run) and notifications when notification access is already granted.
+- Table `PaymentSuggestions` (schema 48), statuses waiting, pending, accepted, dismissed, failed, notPayment, duplicate.
+- Credit card bill payments are marked (`kind` = "cardBill"), flagged on the card and never offered one-tap Add, because they are usually a transfer. Turning them into a real transfer belongs to the credit card feature.
+- A message that says the payment repeats (autopay, mandate, renewal) is marked `kind` = "subscription": no one-tap Add, and Edit opens the add screen as a subscription. Later: suggest a subscription from history too, when the same payee is paid a similar amount at a regular interval with no such wording (owner request, 2026-12-24).
+- A suggestion is flagged "possible duplicate" when a transaction of the same amount and direction already exists within a day (a payment entered by hand).
+- A request the server calls invalid skips that message instead of stopping the run; it uses an attempt only when other messages got through.
+- Run on a phone on 2026-12-24 (permission, 30 day scan, reading, inbox, error state). A UPI lookup API for merchant name and category was checked and ruled out: the resolve/validate APIs (Razorpay, Cashfree, PayU, PhonePe) are for licensed payment businesses, and NPCI has no public one.
+- A server error leaves a message waiting and does not count as an attempt. Only an unusable reply counts (5 attempts).
+- Not built: the Gmail source, live SMS while the app is open (the next resume catches it), `RECEIVE_SMS`.
+- Known limit of the privacy filter: a real debit alert whose footer says "never share OTP" is dropped, because any OTP wording drops the message.
 
 ## Related work
 

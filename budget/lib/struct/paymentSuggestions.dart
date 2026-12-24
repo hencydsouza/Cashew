@@ -1,0 +1,159 @@
+/// Pure rules for AI payment suggestions: which messages may be sent to the model, how
+/// two messages are recognised as one payment, and how the model's answer is checked.
+/// No Flutter, database or network imports, so everything here is unit-tested directly.
+
+final RegExp _secretWords = RegExp(
+    r"\b(otp|one[- ]time|verification code|cvv|(do not|don'?t|never) share)\b",
+    caseSensitive: false);
+final RegExp _paymentWords = RegExp(
+    r"\b(debited|credited|paid|spent|received|sent|withdrawn|purchase|payment|txn|transaction|upi)\b",
+    caseSensitive: false);
+final RegExp _moneyOrAccount = RegExp(
+    r"(₹|\b(rs|inr)\.?\s*[0-9]|\b(a/c|acct|account|card)\b)",
+    caseSensitive: false);
+final RegExp _reference = RegExp(
+    r"\b(?:upi\s*)?(?:ref(?:erence)?|utr|rrn)\s*(?:no|num|number|id)?\.?\s*[:#-]?\s*([0-9]{9,18})\b",
+    caseSensitive: false);
+
+/// The privacy gate: only messages that pass may leave the phone. Anything that
+/// mentions an OTP or "do not share" is dropped, even when it also names an amount.
+bool looksLikePayment(String text) =>
+    !_secretWords.hasMatch(text) &&
+    _paymentWords.hasMatch(text) &&
+    _moneyOrAccount.hasMatch(text);
+
+/// The bank's reference number (UPI ref, UTR, RRN) when the text has one. It is the
+/// main key for recognising the same payment arriving from two sources.
+String? paymentReferenceId(String text) =>
+    _reference.firstMatch(text)?.group(1);
+
+enum PaymentMatch { different, possibleDuplicate, same }
+
+/// Compares two payments. [amount] is always positive; direction is [isIncome].
+PaymentMatch matchPayments({
+  required double amountA,
+  required bool isIncomeA,
+  required DateTime timeA,
+  String? payeeA,
+  String? referenceA,
+  required double amountB,
+  required bool isIncomeB,
+  required DateTime timeB,
+  String? payeeB,
+  String? referenceB,
+}) {
+  if (referenceA != null && referenceB != null) {
+    return referenceA == referenceB
+        ? PaymentMatch.same
+        : PaymentMatch.different;
+  }
+  if ((amountA - amountB).abs() > 0.005 || isIncomeA != isIncomeB) {
+    return PaymentMatch.different;
+  }
+  if (timeA.difference(timeB).abs() > const Duration(minutes: 5)) {
+    return PaymentMatch.different;
+  }
+  final a = _plain(payeeA), b = _plain(payeeB);
+  final clearlyDiffer =
+      a.isNotEmpty && b.isNotEmpty && !a.contains(b) && !b.contains(a);
+  return clearlyDiffer ? PaymentMatch.possibleDuplicate : PaymentMatch.same;
+}
+
+String _plain(String? s) =>
+    (s ?? "").toLowerCase().replaceAll(RegExp(r"[^a-z0-9]"), "");
+
+/// The model's answer for one message, after checking it against the user's own lists.
+class SuggestionFields {
+  const SuggestionFields({
+    required this.isPayment,
+    this.amount = 0,
+    this.isIncome = false,
+    this.title = "",
+    this.merchant,
+    this.categoryFk,
+    this.walletFk,
+    this.accountHint,
+    this.currency,
+    this.date,
+    this.referenceId,
+    this.confidence = 0,
+    this.isCardBill = false,
+    this.isRecurring = false,
+  });
+
+  final bool isPayment;
+  final double amount; // always positive
+  final bool isIncome;
+  final String title;
+  final String? merchant;
+  final String? categoryFk; // null when the model named a category the user does not have
+  final String? walletFk;
+  final String? accountHint;
+  final String? currency;
+  final DateTime? date;
+  final String? referenceId;
+  final double confidence;
+
+  /// A payment towards a credit card bill: usually a transfer, not new spending.
+  final bool isCardBill;
+
+  /// The message says this payment repeats (autopay, mandate, renewal).
+  final bool isRecurring;
+
+  bool get needsCheck => confidence < 0.6;
+
+  /// One-tap Add is only offered when nothing has to be filled in by hand.
+  bool get canAddDirectly => isPayment && amount > 0 && categoryFk != null;
+}
+
+// Models write the same account as "XX1234", "A/c XX1234" or "ending 1234". Keeping only
+// the digits makes the hint match the next message about that account.
+String? _accountHint(String? raw) {
+  if (raw == null) return null;
+  final digits = raw.replaceAll(RegExp(r"[^0-9]"), "");
+  return digits.length >= 3 ? digits : raw.toLowerCase();
+}
+
+/// Reads the model's JSON. Throws [FormatException] when a payment has no usable amount
+/// or direction, so the caller can mark the message failed and retry it.
+SuggestionFields parseSuggestionReply(
+  Map<String, dynamic> json, {
+  required Set<String> categoryPks,
+  required Set<String> walletPks,
+}) {
+  if (json["is_payment"] != true) return const SuggestionFields(isPayment: false);
+
+  final amount = double.tryParse(
+      json["amount"].toString().replaceAll(RegExp(r"[^0-9.]"), ""));
+  if (amount == null || amount <= 0) {
+    throw FormatException("amount", json["amount"]);
+  }
+  final direction = json["direction"];
+  if (direction != "expense" && direction != "income") {
+    throw FormatException("direction", direction);
+  }
+  String? text(String key) {
+    final value = json[key]?.toString().trim() ?? "";
+    return value.isEmpty ? null : value;
+  }
+
+  final category = text("category_id");
+  final wallet = text("wallet_id");
+  final confidence = double.tryParse(json["confidence"].toString()) ?? 0;
+  return SuggestionFields(
+    isPayment: true,
+    amount: amount,
+    isIncome: direction == "income",
+    title: text("title") ?? text("merchant") ?? "",
+    merchant: text("merchant"),
+    categoryFk: categoryPks.contains(category) ? category : null,
+    walletFk: walletPks.contains(wallet) ? wallet : null,
+    accountHint: _accountHint(text("account_hint")),
+    currency: text("currency"),
+    date: DateTime.tryParse(text("date") ?? ""),
+    referenceId: text("reference_id"),
+    confidence: confidence.clamp(0, 1).toDouble(),
+    isCardBill: json["kind"] == "card_bill",
+    isRecurring: json["kind"] == "subscription",
+  );
+}

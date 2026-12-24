@@ -30,3 +30,23 @@ A "Visa" account with expenses logged on it, a manual transfer from the bank eac
 ## Open questions
 
 Multiple cards? Statement cycles that do not match calendar months? Refunds and cashback? Do we model EMIs? Do we compute interest or only track what the user enters?
+
+## Which card a payment was made with (owner request, 2026-12-24)
+
+The owner wants a payment suggestion to say which credit card it was made with.
+
+- Already there (payment suggestions): each suggestion stores the account hint from the message (card ending digits, "UPI", "card") in `PaymentSuggestions.accountHint`, and the account the user picks for a hint is reused for later messages with the same hint. So one account per card works today, after the first pick.
+- To add with this feature: a "card ending" (last 4 digits) field on a card account, so a message is matched to the right card from the first time, with no pick needed. Send the endings to the model with the account list, and match locally on the digits before falling back to the model's guess.
+- To decide when brainstorming: several cards on one bank, add-on cards, and cards whose messages show no digits.
+
+## Card bill payments (owner request, 2026-12-24)
+
+Payment suggestions already mark a message as a card bill payment and keep it out of one-tap Add. This feature should turn it into a transfer from the bank account to the card account (one paired transaction), and collapse the two messages a bill payment produces (the bank's debit and the card's "payment received") into that one transfer.
+
+## Card details taken when a card account is created (owner request, 2026-12-24)
+
+When the user creates a credit card account, the form asks for the card's details, so payments can be matched to it and the card features have what they need.
+
+- Ask for: last 4 digits, issuing bank, network (Visa, Mastercard, RuPay, Amex), credit limit, statement day, due day.
+- Never ask for or store the full card number, expiry date or CVV. The whole database is uploaded in Drive backups and sent in sync, and none of those are needed to match a message.
+- The last 4 digits and bank are what payment suggestions use to pick the card (section above).
