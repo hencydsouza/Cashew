@@ -189,6 +189,27 @@ void main() {
     expect(pending[0].possibleDuplicate, isFalse);
   });
 
+  test("a payee paid monthly before is suggested as a subscription", () async {
+    await insertTx(db, "t1", "Netflix", -199,
+        _time.subtract(const Duration(days: 61)));
+    await insertTx(db, "t2", "netflix", -199,
+        _time.subtract(const Duration(days: 30)));
+    await insertTx(db, "t3", "Swiggy", -450,
+        _time.subtract(const Duration(days: 30)));
+    await queuePaymentMessage(db, _message("1", _sms));
+    await queuePaymentMessage(
+        db,
+        _message("2", _sms.replaceAll("434312345678", "999912345678"),
+            later: const Duration(hours: 2)));
+    var call = 0;
+    await read((m, c) async => call++ == 0
+        ? _reply({"amount": 199, "title": "Netflix", "merchant": "NETFLIX"})
+        : _reply()); // Swiggy: one earlier payment only
+    final pending = await rows(PaymentSuggestionStatus.pending); // newest first
+    expect(pending[1].kind, "subscription");
+    expect(pending[0].kind, isNull);
+  });
+
   test("the account picked before for the same hint is reused", () async {
     await queuePaymentMessage(db, _message("1", _sms));
     await read((m, c) async => _reply());

@@ -29,6 +29,24 @@ String? paymentReferenceId(String text) =>
 
 enum PaymentMatch { different, possibleDuplicate, same }
 
+/// "week", "month" or "year" when the payments on [dates] (any order, at least three)
+/// are spaced like a subscription, otherwise null. Only the last six are looked at.
+String? recurringPeriod(List<DateTime> dates) {
+  if (dates.length < 3) return null;
+  final sorted = [...dates]..sort();
+  final recent = sorted.sublist(sorted.length > 6 ? sorted.length - 6 : 0);
+  final gaps = [
+    for (var i = 1; i < recent.length; i++)
+      recent[i].difference(recent[i - 1]).inHours / 24
+  ];
+  const bands = {"week": [6, 8], "month": [27, 34], "year": [358, 372]};
+  for (final band in bands.entries) {
+    if (gaps.every((gap) => gap >= band.value[0] && gap <= band.value[1]))
+      return band.key;
+  }
+  return null;
+}
+
 /// Compares two payments. [amount] is always positive; direction is [isIncome].
 PaymentMatch matchPayments({
   required double amountA,

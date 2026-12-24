@@ -60,6 +60,18 @@ void main() {
     expect(match(referenceA: "1"), PaymentMatch.same); // only one side has a reference
   });
 
+  test("evenly spaced payments are a subscription, others are not", () {
+    final d = DateTime(2026, 12, 24);
+    List<DateTime> every(int days, int times) =>
+        [for (var i = 0; i < times; i++) d.subtract(Duration(days: days * i))];
+    expect(recurringPeriod(every(30, 3)), "month");
+    expect(recurringPeriod(every(7, 4)), "week");
+    expect(recurringPeriod(every(365, 3)), "year");
+    expect(recurringPeriod(every(30, 2)), isNull); // two payments prove nothing
+    expect(recurringPeriod([d, d.subtract(const Duration(days: 30)), d.subtract(const Duration(days: 45))]), isNull);
+    expect(recurringPeriod(every(12, 4)), isNull);
+  });
+
   group("model reply", () {
     Map<String, dynamic> reply([Map<String, dynamic> changes = const {}]) => {
           "is_payment": true,

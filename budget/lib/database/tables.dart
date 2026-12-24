@@ -2556,6 +2556,19 @@ class FinanceDatabase extends _$FinanceDatabase {
         .isNotEmpty;
   }
 
+  // Transactions with exactly this name (any letter case) since [after], newest first.
+  // Used to see whether a suggested payment repeats.
+  Future<List<Transaction>> getTransactionsNamed(String name,
+      {required DateTime after}) {
+    return (select(transactions)
+          ..where((t) =>
+              t.name.lower().equals(name.trim().toLowerCase()) &
+              t.dateCreated.isBiggerThanValue(after))
+          ..orderBy([(t) => OrderingTerm.desc(t.dateCreated)])
+          ..limit(50))
+        .get();
+  }
+
   // Each source's own message id, so the same message is never queued twice
   Future<bool> hasPaymentSuggestionFrom(
       String source, String sourceMessageId) async {
