@@ -148,12 +148,12 @@ These came out of the design review and are my decisions, not the owner's.
 - Sources: SMS inbox catch-up on start and resume (30 day backfill, 2 minute cooldown, 20 messages per run) and notifications when notification access is already granted.
 - Table `PaymentSuggestions` (schema 48), statuses waiting, pending, accepted, dismissed, failed, notPayment, duplicate.
 - Credit card bill payments are marked (`kind` = "cardBill"), flagged on the card and never offered one-tap Add, because they are usually a transfer. Turning them into a real transfer belongs to the credit card feature.
-- A message that says the payment repeats (autopay, mandate, renewal) is marked `kind` = "subscription": no one-tap Add, and Edit opens the add screen as a subscription. Later: suggest a subscription from history too, when the same payee is paid a similar amount at a regular interval with no such wording (owner request, 2026-12-24).
+- A message that says the payment repeats (autopay, mandate, renewal) is marked `kind` = "subscription": no one-tap Add, and Edit opens the add screen as a subscription. A payee paid a similar amount (within 15%) at a weekly, monthly or yearly interval at least twice before is marked the same way, unless a subscription for that name already exists (`recurringPeriod`). Matching is on the exact transaction name, so it only catches payees whose earlier payments kept the suggested title.
 - A suggestion is flagged "possible duplicate" when a transaction of the same amount and direction already exists within a day (a payment entered by hand).
 - A request the server calls invalid skips that message instead of stopping the run; it uses an attempt only when other messages got through.
 - Run on a phone on 2026-12-24 (permission, 30 day scan, reading, inbox, error state). A UPI lookup API for merchant name and category was checked and ruled out: the resolve/validate APIs (Razorpay, Cashfree, PayU, PhonePe) are for licensed payment businesses, and NPCI has no public one.
 - A server error leaves a message waiting and does not count as an attempt. Only an unusable reply counts (5 attempts).
-- Not built: the Gmail source, live SMS while the app is open (the next resume catches it), `RECEIVE_SMS`.
+- Not built: the Gmail source (blocked outside the code: upstream switched Gmail scanning off with the `emailScanning` setting, the read-only Gmail scope is a Google "restricted" scope, and the Gmail API has to be enabled in the Google Cloud project the app signs in with), live SMS while the app is open (the next resume catches it), `RECEIVE_SMS`.
 - Known limit of the privacy filter: a real debit alert whose footer says "never share OTP" is dropped, because any OTP wording drops the message.
 
 ## Related work

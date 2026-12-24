@@ -3,6 +3,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/struct/aiConfig.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/paymentSuggestionPipeline.dart';
+import 'package:budget/struct/paymentSuggestions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:notification_listener_service/notification_event.dart';
 
@@ -85,7 +86,9 @@ Future<void> _queueNewSms(DateTime now) async {
 /// Called for every notification the listener delivers (only while the app is alive).
 Future<void> queueNotificationForSuggestions(
     ServiceNotificationEvent event) async {
-  if (!aiFeatureAllowed("suggestions") || event.hasRemoved == true) return;
+  if (!aiFeatureAllowed("suggestions") ||
+      event.hasRemoved == true ||
+      chatAppPackages.contains(event.packageName)) return;
   final text = [event.title, event.content]
       .where((part) => part != null && part.isNotEmpty)
       .join("\n");

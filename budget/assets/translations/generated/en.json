@@ -1241,7 +1241,7 @@
   "ai-chat-tool-arguments": "Asked for",
   "ai-chat-tool-result": "Result",
   "ai-tracing": "Tracing",
-  "ai-tracing-intro": "Send a record of each chat to a Langfuse server so you can see how the AI answered. This sends your questions, the AI's answers and the spending data it looked up to that server. Only use a server you control.",
+  "ai-tracing-intro": "Send a record of each chat and each payment suggestion to a Langfuse server so you can see how the AI answered. This sends your questions, the AI's answers, the spending data it looked up and the text of the payment messages it read to that server. Only use a server you control.",
   "ai-tracing-enable": "Send traces to Langfuse",
   "ai-tracing-host": "Langfuse address",
   "ai-tracing-public-key": "Public key",

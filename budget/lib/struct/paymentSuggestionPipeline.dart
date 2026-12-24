@@ -198,6 +198,29 @@ Future<int> readWaitingSuggestions(
         }
       }
     }
+    String? kind = fields.isCardBill
+        ? "cardBill"
+        : fields.isRecurring
+            ? "subscription"
+            : null;
+    if (kind == null && fields.isIncome == false && fields.title.isNotEmpty) {
+      // No recurring wording, but the same payee was paid a similar amount at a regular
+      // interval before: suggest a subscription. Not if one is already set up.
+      final past = await db.getTransactionsNamed(fields.title,
+          after: row.dateReceived.subtract(const Duration(days: 400)));
+      final alreadyRepeats = past.any((t) =>
+          t.type == TransactionSpecialType.subscription ||
+          t.type == TransactionSpecialType.repetitive);
+      final similar = past.where((t) =>
+          t.income == false &&
+          (t.amount.abs() - fields.amount).abs() <= fields.amount * 0.15);
+      if (alreadyRepeats == false &&
+          recurringPeriod([
+                ...similar.map((t) => t.dateCreated),
+                row.dateReceived
+              ]) !=
+              null) kind = "subscription";
+    }
     await finish(row.copyWith(
       status: PaymentSuggestionStatus.pending,
       amount: Value(fields.amount),
@@ -216,11 +239,7 @@ Future<int> readWaitingSuggestions(
               amount: fields.amount,
               income: fields.isIncome,
               around: row.dateReceived),
-      kind: Value(fields.isCardBill
-          ? "cardBill"
-          : fields.isRecurring
-              ? "subscription"
-              : null),
+      kind: Value(kind),
     ));
     made++;
   }
