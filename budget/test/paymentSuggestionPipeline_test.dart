@@ -247,6 +247,37 @@ void main() {
     expect(await rows(PaymentSuggestionStatus.pending), isEmpty);
   });
 
+  test("a card account is picked by its last digits, and a bill becomes a transfer",
+      () async {
+    await db.into(db.wallets).insert(WalletsCompanion.insert(
+        name: "Visa",
+        order: 2,
+        walletPk: const Value("visa"),
+        currency: const Value("inr"),
+        walletType: const Value("creditCard"),
+        cardLast4: const Value("1234")));
+    await queuePaymentMessage(db, _message("1", _sms));
+    await read((m, c) async => _reply({"kind": "card_bill"}));
+    final bill = (await rows(PaymentSuggestionStatus.pending)).single;
+    expect(bill.walletFk, "visa"); // hint "1234" is the card's ending
+    final wallets = await db.getAllWallets();
+    final transfer = cardBillTransfer(bill, wallets, "bank");
+    expect(transfer!.$1.walletPk, "bank");
+    expect(transfer.$2.walletPk, "visa");
+    // Seen from the bank side, with one card: the same pair
+    final fromBank = cardBillTransfer(
+        bill.copyWith(walletFk: const Value("bank")), wallets, "card");
+    expect(fromBank!.$1.walletPk, "bank");
+    expect(fromBank.$2.walletPk, "visa");
+    // No card account at all: nothing to transfer to
+    expect(
+        cardBillTransfer(
+            bill.copyWith(walletFk: const Value("bank")),
+            wallets.where((w) => w.walletPk != "visa").toList(),
+            "bank"),
+        isNull);
+  });
+
   test("the account picked before for the same hint is reused", () async {
     await queuePaymentMessage(db, _message("1", _sms));
     await read((m, c) async => _reply());

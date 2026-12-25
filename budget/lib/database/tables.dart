@@ -26,7 +26,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 48;
+int schemaVersionGlobal = 49;
 
 // To update and migrate the database, check the README
 
@@ -278,6 +278,15 @@ class Wallets extends Table {
       .nullable()
       .withDefault(const Constant(null))
       .map(const HomePageWidgetDisplayListInColumnConverter())();
+  // Credit card details. Null walletType is an ordinary account; "creditCard" is a card.
+  // Never the full card number, expiry or CVV: the whole database goes into backups.
+  TextColumn get walletType => text().nullable()();
+  TextColumn get cardLast4 => text().nullable()();
+  TextColumn get cardBank => text().nullable()();
+  TextColumn get cardNetwork => text().nullable()();
+  RealColumn get creditLimit => real().nullable()();
+  IntColumn get statementDay => integer().nullable()();
+  IntColumn get dueDay => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {walletPk};
@@ -1235,6 +1244,26 @@ class FinanceDatabase extends _$FinanceDatabase {
                 print(
                     "Migration Error: Error creating column paymentSuggestions.kind " +
                         e.toString());
+              }
+            },
+            from48To49: (m, schema) async {
+              for (final column in [
+                schema.wallets.walletType,
+                schema.wallets.cardLast4,
+                schema.wallets.cardBank,
+                schema.wallets.cardNetwork,
+                schema.wallets.creditLimit,
+                schema.wallets.statementDay,
+                schema.wallets.dueDay,
+              ]) {
+                try {
+                  await m.addColumn(schema.wallets, column);
+                } catch (e) {
+                  print("Migration Error: Error creating column wallets." +
+                      column.name +
+                      " " +
+                      e.toString());
+                }
               }
             },
           ),

@@ -65,7 +65,45 @@ class _AddWalletPageState extends State<AddWalletPage> {
   String selectedCurrency =
       getDevicesDefaultCurrencyCode(); //if no currency selected use empty string
   int selectedDecimals = 2;
+  // Credit card details, kept only while the switch is on
+  late bool isCreditCard = widget.wallet?.walletType == "creditCard";
+  late String? cardLast4 = widget.wallet?.cardLast4;
+  late String? cardBank = widget.wallet?.cardBank;
+  late String? cardNetwork = widget.wallet?.cardNetwork;
+  late double? creditLimit = widget.wallet?.creditLimit;
+  late int? statementDay = widget.wallet?.statementDay;
+  late int? dueDay = widget.wallet?.dueDay;
   FocusNode _titleFocusNode = FocusNode();
+
+  static String? _text(String value) =>
+      value.trim().isEmpty ? null : value.trim();
+  // Only the last four digits are ever kept, whatever is typed.
+  static String? _lastDigits(String value) {
+    final digits = value.replaceAll(RegExp(r"[^0-9]"), "");
+    if (digits.isEmpty) return null;
+    return digits.length > 4 ? digits.substring(digits.length - 4) : digits;
+  }
+
+  static int? _dayOfMonth(String value) {
+    final day = int.tryParse(value.trim());
+    return day != null && day >= 1 && day <= 31 ? day : null;
+  }
+
+  Widget _cardField(String label, String? initial, ValueChanged<String> onChanged,
+          {bool numbersOnly = false}) =>
+      Padding(
+        padding: const EdgeInsetsDirectional.only(bottom: 8),
+        child: TextInput(
+          labelText: label,
+          initialValue: initial,
+          numbersOnly: numbersOnly,
+          padding: EdgeInsetsDirectional.zero,
+          onChanged: (text) {
+            onChanged(text);
+            determineBottomButton();
+          },
+        ),
+      );
 
   void setSelectedTitle(String title) {
     setState(() {
@@ -124,6 +162,13 @@ class _AddWalletPageState extends State<AddWalletPage> {
       order: widget.wallet != null ? widget.wallet!.order : numberOfWallets,
       currency: selectedCurrency,
       decimals: selectedDecimals,
+      walletType: isCreditCard ? "creditCard" : null,
+      cardLast4: isCreditCard ? cardLast4 : null,
+      cardBank: isCreditCard ? cardBank : null,
+      cardNetwork: isCreditCard ? cardNetwork : null,
+      creditLimit: isCreditCard ? creditLimit : null,
+      statementDay: isCreditCard ? statementDay : null,
+      dueDay: isCreditCard ? dueDay : null,
       homePageWidgetDisplay: widget.wallet != null
           ? widget.wallet!.homePageWidgetDisplay
           : defaultWalletHomePageWidgetDisplay,
@@ -682,6 +727,51 @@ class _AddWalletPageState extends State<AddWalletPage> {
                 ),
               ),
             ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 24),
+              child: Column(
+                children: [
+                  SettingsContainerSwitch(
+                    title: "credit-card".tr(),
+                    description: "credit-card-description".tr(),
+                    initialValue: isCreditCard,
+                    enableBorderRadius: true,
+                    icon: appStateSettings["outlinedIcons"]
+                        ? Icons.credit_card_outlined
+                        : Icons.credit_card_rounded,
+                    onSwitched: (value) {
+                      setState(() => isCreditCard = value);
+                      determineBottomButton();
+                    },
+                  ),
+                  if (isCreditCard) ...[
+                    const SizedBox(height: 8),
+                    _cardField("card-last-4".tr(), cardLast4,
+                        (text) => cardLast4 = _lastDigits(text),
+                        numbersOnly: true),
+                    _cardField("card-bank".tr(), cardBank,
+                        (text) => cardBank = _text(text)),
+                    _cardField("card-network".tr(), cardNetwork,
+                        (text) => cardNetwork = _text(text)),
+                    _cardField(
+                        "credit-limit".tr(),
+                        creditLimit?.toString(),
+                        (text) => creditLimit = double.tryParse(text.trim()),
+                        numbersOnly: true),
+                    _cardField(
+                        "statement-day".tr(),
+                        statementDay?.toString(),
+                        (text) => statementDay = _dayOfMonth(text),
+                        numbersOnly: true),
+                    _cardField("due-day".tr(), dueDay?.toString(),
+                        (text) => dueDay = _dayOfMonth(text),
+                        numbersOnly: true),
+                  ],
+                ],
+              ),
+            ),
+          ),
           SliverToBoxAdapter(child: SizedBox(height: 10)),
           CurrencyPicker(
             showExchangeRateInfoNotice: true,

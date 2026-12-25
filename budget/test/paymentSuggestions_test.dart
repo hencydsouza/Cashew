@@ -47,6 +47,28 @@ void main() {
     expect(chatAppPackages.contains("com.whatsapp"), isTrue);
   });
 
+  test("bank codes and handles are not used as titles", () {
+    String clean(String t, {bool income = false}) =>
+        cleanSuggestionTitle(t, isIncome: income);
+    expect(clean("YBL"), "UPI payment");
+    expect(clean("CNRB"), "UPI payment");
+    expect(clean("NA", income: true), "UPI credit");
+    expect(clean("*9bhs@pty"), "UPI payment");
+    expect(clean("LINE@ybl"), "UPI payment");
+    expect(clean("muneefkorse@okaxis"), "muneefkorse");
+    expect(clean("Swiggy"), "Swiggy");
+    expect(clean(""), "UPI payment");
+  });
+
+  test("a card is found by the digits in the message", () {
+    const cards = {"visa": "1234", "amex": "9911"};
+    expect(walletForCardDigits("XX1234", cards), "visa");
+    expect(walletForCardDigits("234", cards), "visa");
+    expect(walletForCardDigits("upi", cards), isNull);
+    expect(walletForCardDigits("5555", cards), isNull);
+    expect(walletForCardDigits("1234", {"a": "1234", "b": "1234"}), isNull);
+  });
+
   test("the reference number is read, a phone number is not", () {
     expect(paymentReferenceId(_hdfc), "434312345678");
     expect(paymentReferenceId(_sbi), "434312345678");

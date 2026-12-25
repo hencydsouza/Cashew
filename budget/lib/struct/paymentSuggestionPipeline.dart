@@ -111,6 +111,31 @@ Future<Transaction?> addSuggestionAsTransaction(
   return saved;
 }
 
+/// For a card bill: the account the money left and the card it paid, or null when
+/// either is unclear (then the user decides in Edit). The suggestion's own account is
+/// the card or the bank, depending on which side sent the message; the other side is
+/// the only card there is, or the account selected in the app.
+(TransactionWallet, TransactionWallet)? cardBillTransfer(
+    PaymentSuggestion suggestion,
+    List<TransactionWallet> wallets,
+    String selectedWalletPk) {
+  bool isCard(TransactionWallet w) => w.walletType == "creditCard";
+  TransactionWallet? byPk(String? pk) {
+    for (final w in wallets) if (w.walletPk == pk) return w;
+    return null;
+  }
+
+  final cards = wallets.where(isCard).toList();
+  final own = byPk(suggestion.walletFk);
+  final card =
+      own != null && isCard(own) ? own : (cards.length == 1 ? cards.single : null);
+  final bank = own != null && !isCard(own) ? own : byPk(selectedWalletPk);
+  if (card == null || bank == null || isCard(bank)) return null;
+  if ((bank.currency ?? "").toLowerCase() != (card.currency ?? "").toLowerCase())
+    return null;
+  return (bank, card);
+}
+
 /// What the model is given besides the message: the user's own lists and a few
 /// suggestions they already accepted.
 class SuggestionContext {
@@ -149,6 +174,10 @@ Future<int> readWaitingSuggestions(
   final wallets = await db.getAllWallets();
   final categoryPks = categories.map((c) => c.categoryPk).toSet();
   final walletPks = wallets.map((w) => w.walletPk).toSet();
+  final cardEndings = {
+    for (final w in wallets)
+      if (w.cardLast4 != null) w.walletPk: w.cardLast4!
+  };
   int made = 0;
   int answered = 0;
   final rejected = <PaymentSuggestion>[];
@@ -267,10 +296,11 @@ Future<int> readWaitingSuggestions(
         : fields.isRecurring
             ? "subscription"
             : null;
-    if (kind == null && fields.isIncome == false && fields.title.isNotEmpty) {
+    final title = cleanSuggestionTitle(fields.title, isIncome: fields.isIncome);
+    if (kind == null && fields.isIncome == false) {
       // No recurring wording, but the same payee was paid a similar amount at a regular
       // interval before: suggest a subscription. Not if one is already set up.
-      final past = await db.getTransactionsNamed(fields.title,
+      final past = await db.getTransactionsNamed(title,
           after: row.dateReceived.subtract(const Duration(days: 400)));
       final alreadyRepeats = past.any((t) =>
           t.type == TransactionSpecialType.subscription ||
@@ -289,10 +319,14 @@ Future<int> readWaitingSuggestions(
       status: PaymentSuggestionStatus.pending,
       amount: Value(fields.amount),
       isIncome: fields.isIncome,
-      title: Value(fields.title),
+      title: Value(title),
       merchant: Value(fields.merchant),
       categoryFk: Value(fields.categoryFk),
-      walletFk: Value(fields.walletFk ?? learnedWallet ?? defaultWalletPk),
+      // A card's own digits in the message beat the model's guess
+      walletFk: Value(walletForCardDigits(fields.accountHint, cardEndings) ??
+          fields.walletFk ??
+          learnedWallet ??
+          defaultWalletPk),
       accountHint: Value(fields.accountHint),
       currency: Value(fields.currency),
       referenceId: Value(reference),
@@ -354,7 +388,13 @@ String suggestionRequest(PaymentSuggestion message, SuggestionContext context) =
       ],
       "accounts": [
         for (final w in context.wallets)
-          {"id": w.walletPk, "name": w.name, "currency": w.currency}
+          {
+            "id": w.walletPk,
+            "name": w.name,
+            "currency": w.currency,
+            if (w.walletType == "creditCard") "type": "credit card",
+            if (w.cardLast4 != null) "card_ending": w.cardLast4,
+          }
       ],
       "examples": [
         for (final e in context.examples)

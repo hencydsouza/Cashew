@@ -43,6 +43,42 @@ String? paymentReferenceId(String text) =>
 
 enum PaymentMatch { different, possibleDuplicate, same }
 
+final RegExp _bankCode = RegExp(
+    r"^(ybl|ibl|axl|apl|okaxis|okhdfcbank|okicici|oksbi|okbizaxis?|ptys?|cnrb|na|n/a|upi)$",
+    caseSensitive: false);
+
+/// Models sometimes use a bank code or a UPI handle as the title. The name part of a
+/// handle is kept when it reads like a name; a bare code, a masked handle or a short
+/// random one becomes a plain "UPI payment" or "UPI credit".
+String cleanSuggestionTitle(String title, {required bool isIncome}) {
+  var name = title.trim();
+  final at = name.indexOf("@");
+  final masked = name.startsWith("*");
+  if (at >= 0) name = name.substring(0, at);
+  name = name.replaceAll(RegExp(r"^[*.\s]+"), "").trim();
+  final unusable = name.isEmpty ||
+      masked ||
+      (at >= 0 && name.length < 6) ||
+      _bankCode.hasMatch(name) ||
+      !RegExp(r"[A-Za-z]{2}").hasMatch(name);
+  return unusable ? (isIncome ? "UPI credit" : "UPI payment") : name;
+}
+
+/// The account whose card ends with the digits in [accountHint], when exactly one does.
+/// [cardEndings] is account id to the card's last digits.
+String? walletForCardDigits(
+    String? accountHint, Map<String, String> cardEndings) {
+  final digits = (accountHint ?? "").replaceAll(RegExp(r"[^0-9]"), "");
+  if (digits.length < 3) return null;
+  final matches = [
+    for (final card in cardEndings.entries)
+      if (card.value.length >= 3 &&
+          (digits.endsWith(card.value) || card.value.endsWith(digits)))
+        card.key
+  ];
+  return matches.length == 1 ? matches.single : null;
+}
+
 /// "week", "month" or "year" when the payments on [dates] (any order, at least three)
 /// are spaced like a subscription, otherwise null. Only the last six are looked at.
 String? recurringPeriod(List<DateTime> dates) {

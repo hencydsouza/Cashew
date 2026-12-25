@@ -2,6 +2,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/struct/aiConfig.dart';
 import 'package:budget/struct/aiErrors.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -19,6 +20,7 @@ import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/selectCategory.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -302,6 +304,13 @@ class PaymentSuggestionEntry extends StatelessWidget {
             wallet != null &&
             currencyDiffers == false &&
             suggestion.kind == null; // card bills and subscriptions need a decision
+        // A card bill can be added as a transfer when both accounts are clear
+        final transfer = suggestion.kind == "cardBill" && amount > 0
+            ? cardBillTransfer(
+                suggestion,
+                Provider.of<AllWallets>(context).indexedByPk.values.toList(),
+                appStateSettings["selectedWalletPk"])
+            : null;
         final flags = [
           if (suggestion.possibleDuplicate)
             "payment-suggestion-possible-duplicate".tr(),
@@ -433,6 +442,18 @@ class PaymentSuggestionEntry extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (transfer != null) const SizedBox(width: 8),
+                    if (transfer != null)
+                      Expanded(
+                        child: Button(
+                          label: "payment-suggestion-add-transfer".tr(),
+                          expandedLayout: true,
+                          fontSize: 14,
+                          padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: 5, vertical: 10),
+                          onTap: () => _addTransfer(transfer.$1, transfer.$2),
+                        ),
+                      ),
                     if (canAdd) const SizedBox(width: 8),
                     if (canAdd)
                       Expanded(
@@ -453,6 +474,40 @@ class PaymentSuggestionEntry extends StatelessWidget {
         );
       },
     );
+  }
+
+  // The same two paired transactions the app's own "transfer balance" makes.
+  Future<void> _addTransfer(TransactionWallet from, TransactionWallet card) async {
+    final double amount = (suggestion.amount ?? 0).abs();
+    final String note =
+        "transferred-balance".tr() + "\n" + from.name + " → " + card.name;
+    final String? toPk = await createCorrectionTransaction(
+      amount,
+      card,
+      note: note,
+      dateTime: suggestion.dateReceived.add(const Duration(seconds: 1)),
+      title: card.name + " " + "transfer-in".tr(),
+    );
+    if (toPk == null) return;
+    final String? fromPk = await createCorrectionTransaction(
+      -amount,
+      from,
+      pairedTransactionFk: toPk,
+      note: note,
+      dateTime: suggestion.dateReceived,
+      title: from.name + " " + "transfer-out".tr(),
+    );
+    await database.createOrUpdatePaymentSuggestion(suggestion.copyWith(
+        status: PaymentSuggestionStatus.accepted,
+        walletFk: Value(card.walletPk),
+        transactionFk: Value(fromPk ?? toPk)));
+    openSnackbar(SnackbarMessage(
+      title: "payment-suggestion-transfer-added".tr(),
+      description: from.name + " → " + card.name,
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.check_circle_outline
+          : Icons.check_circle_rounded,
+    ));
   }
 
   Future<void> _add(
