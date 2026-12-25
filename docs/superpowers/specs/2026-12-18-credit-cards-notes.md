@@ -1,6 +1,14 @@
 # Credit card support (notes, not yet brainstormed)
 
-Status: notes only. The owner decided it should be built; the design conversation has not happened.
+Status: first version built on `feat/suggestion-inbox-tools` (5.4.4+437, schema 49), limited to what the owner asked for. The rest is still notes; the design conversation has not happened.
+
+## Built (2026-12-25)
+
+- An account can be switched to "Credit card" on the account screen, with last 4 digits, issuing bank, network, credit limit, statement day and due day. Columns on `Wallets`: `walletType` ("creditCard" or null), `cardLast4`, `cardBank`, `cardNetwork`, `creditLimit`, `statementDay`, `dueDay`. Only the last four digits typed are kept.
+- Payment suggestions: a message carrying a card's digits is put on that card account before the model's guess is used (`walletForCardDigits`); the card endings are also sent to the model with the account list.
+- A card bill suggestion offers "Add as transfer" (bank account to card, two paired transactions like the app's own transfer) when both accounts are clear (`cardBillTransfer`).
+- Checks: unit tests for the matching and the transfer pair; the migration 48 to 49 ran on a phone. The card fields screen and "Add as transfer" were not opened on a phone.
+- Not built: statement balance, available credit and utilisation, due-date reminders, pay-bill flow outside suggestions, interest, EMIs. The limit and the two days are stored but nothing reads them yet.
 
 ## What the app has today
 
