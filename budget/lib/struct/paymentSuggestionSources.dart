@@ -1,4 +1,5 @@
 import 'package:another_telephony/telephony.dart';
+import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/aiConfig.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -51,6 +52,41 @@ Future<void> readPaymentSuggestionsNow() async {
     print("Error reading payment suggestions: " + e.toString());
     paymentSuggestionsError = e;
   }
+}
+
+/// Keeps reading until nothing is waiting, a read fails, or a read changes nothing
+/// (one read takes a limited number of messages).
+Future<void> readAllPaymentSuggestions() async {
+  int before = -1;
+  while (true) {
+    final waiting = (await database.getPaymentSuggestions(
+            status: PaymentSuggestionStatus.waiting))
+        .length;
+    if (waiting == 0 || waiting == before) return;
+    before = waiting;
+    await readPaymentSuggestionsNow();
+    if (paymentSuggestionsError != null) return;
+  }
+}
+
+/// Sends the SMS suggestions still waiting for a decision through the AI again.
+/// Returns how many were queued; messages deleted from the phone are left alone.
+Future<int> rereadSmsSuggestions() async {
+  final again = (await database.getPaymentSuggestions())
+      .where((row) => row.source == "sms" && canReadAgain(row))
+      .toList();
+  if (again.isEmpty) return 0;
+  final oldest = again.last.dateReceived.millisecondsSinceEpoch - 1;
+  final messages = await Telephony.instance.getInboxSms(
+    columns: [SmsColumn.ID, SmsColumn.BODY, SmsColumn.DATE],
+    filter: SmsFilter.where(SmsColumn.DATE).greaterThan(oldest.toString()),
+  );
+  final queued = await requeueSuggestions(database, "sms", {
+    for (final sms in messages)
+      if (sms.date != null) "${sms.id}-${sms.date}": sms.body ?? ""
+  });
+  if (queued > 0) await readAllPaymentSuggestions();
+  return queued;
 }
 
 Future<void> _queueNewSms(DateTime now) async {

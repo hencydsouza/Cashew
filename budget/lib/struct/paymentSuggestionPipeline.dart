@@ -47,6 +47,103 @@ Future<bool> queuePaymentMessage(
   return true;
 }
 
+/// Sends suggestions the user has not decided on back to the AI, so they get what newer
+/// rules add. [textById] holds the messages still on the phone, by the source's own id; a
+/// suggestion whose message is gone, or would no longer pass the privacy gate, stays as
+/// it is. Returns how many were queued again.
+Future<int> requeueSuggestions(
+    FinanceDatabase db, String source, Map<String, String> textById) async {
+  int queued = 0;
+  for (final row in await db.getPaymentSuggestions()) {
+    final text = textById[row.sourceMessageId];
+    if (!canReadAgain(row) ||
+        row.source != source ||
+        text == null ||
+        !looksLikePayment(text)) continue;
+    await db.createOrUpdatePaymentSuggestion(row.copyWith(
+        status: PaymentSuggestionStatus.waiting,
+        rawText: Value(text),
+        attempts: 0));
+    queued++;
+  }
+  return queued;
+}
+
+/// Undecided suggestions, messages the AI gave up on, and suggestions a second reading
+/// turned into "not a payment" can be read again. Decisions the user made cannot.
+bool canReadAgain(PaymentSuggestion row) =>
+    row.status == PaymentSuggestionStatus.pending ||
+    row.status == PaymentSuggestionStatus.failed ||
+    (row.status == PaymentSuggestionStatus.notPayment && row.amount != null);
+
+/// Records what the user finally chose, which is what later suggestions learn from.
+Future<void> markSuggestionAccepted(
+        FinanceDatabase db, PaymentSuggestion suggestion, Transaction saved) =>
+    db.createOrUpdatePaymentSuggestion(suggestion.copyWith(
+      status: PaymentSuggestionStatus.accepted,
+      title: Value(saved.name),
+      amount: Value(saved.amount.abs()),
+      isIncome: saved.income,
+      categoryFk: Value(saved.categoryFk),
+      walletFk: Value(saved.walletFk),
+      transactionFk: Value(saved.transactionPk),
+    ));
+
+/// Adds a suggestion as a transaction and marks it accepted. Null when nothing was saved.
+Future<Transaction?> addSuggestionAsTransaction(
+  FinanceDatabase db,
+  PaymentSuggestion suggestion, {
+  required String categoryFk,
+  required String walletFk,
+}) async {
+  final int? rowId = await db.createOrUpdateTransaction(
+    insert: true,
+    Transaction(
+      transactionPk: "-1",
+      name: (suggestion.title ?? "").trim(),
+      amount: (suggestion.amount ?? 0).abs() * (suggestion.isIncome ? 1 : -1),
+      note: "",
+      categoryFk: categoryFk,
+      walletFk: walletFk,
+      dateCreated: suggestion.dateReceived,
+      dateTimeModified: DateTime.now(),
+      income: suggestion.isIncome,
+      paid: true,
+      skipPaid: false,
+      methodAdded: MethodAdded.suggestion,
+    ),
+  );
+  if (rowId == null) return null;
+  final saved = await db.getTransactionFromRowId(rowId);
+  await markSuggestionAccepted(db, suggestion, saved);
+  return saved;
+}
+
+/// For a card bill: the account the money left and the card it paid, or null when
+/// either is unclear (then the user decides in Edit). The suggestion's own account is
+/// the card or the bank, depending on which side sent the message; the other side is
+/// the only card there is, or the account selected in the app.
+(TransactionWallet, TransactionWallet)? cardBillTransfer(
+    PaymentSuggestion suggestion,
+    List<TransactionWallet> wallets,
+    String selectedWalletPk) {
+  bool isCard(TransactionWallet w) => w.walletType == "creditCard";
+  TransactionWallet? byPk(String? pk) {
+    for (final w in wallets) if (w.walletPk == pk) return w;
+    return null;
+  }
+
+  final cards = wallets.where(isCard).toList();
+  final own = byPk(suggestion.walletFk);
+  final card =
+      own != null && isCard(own) ? own : (cards.length == 1 ? cards.single : null);
+  final bank = own != null && !isCard(own) ? own : byPk(selectedWalletPk);
+  if (card == null || bank == null || isCard(bank)) return null;
+  if ((bank.currency ?? "").toLowerCase() != (card.currency ?? "").toLowerCase())
+    return null;
+  return (bank, card);
+}
+
 /// What the model is given besides the message: the user's own lists and a few
 /// suggestions they already accepted.
 class SuggestionContext {
@@ -85,16 +182,24 @@ Future<int> readWaitingSuggestions(
   final wallets = await db.getAllWallets();
   final categoryPks = categories.map((c) => c.categoryPk).toSet();
   final walletPks = wallets.map((w) => w.walletPk).toSet();
+  final cardEndings = {
+    for (final w in wallets)
+      if (w.cardLast4 != null) w.walletPk: w.cardLast4!
+  };
   int made = 0;
   int answered = 0;
   final rejected = <PaymentSuggestion>[];
   AiException? rejection;
   Future<void> countAttempt(PaymentSuggestion row) {
     final attempts = row.attempts + 1;
+    // A row with an amount was already a suggestion and is only being read again:
+    // a bad second reading must not take it away, so it goes back as it was.
     return db.createOrUpdatePaymentSuggestion(attempts >= maxAttempts
         ? row.copyWith(
             attempts: attempts,
-            status: PaymentSuggestionStatus.failed,
+            status: row.amount != null
+                ? PaymentSuggestionStatus.pending
+                : PaymentSuggestionStatus.failed,
             rawText: const Value(null))
         : row.copyWith(attempts: attempts));
   }
@@ -129,7 +234,10 @@ Future<int> readWaitingSuggestions(
     }
     answered++;
     if (!fields.isPayment) {
-      await finish(row.copyWith(status: PaymentSuggestionStatus.notPayment));
+      await finish(row.copyWith(
+          status: row.amount != null
+              ? PaymentSuggestionStatus.pending // read again: keep it, see countAttempt
+              : PaymentSuggestionStatus.notPayment));
       continue;
     }
 
@@ -203,10 +311,11 @@ Future<int> readWaitingSuggestions(
         : fields.isRecurring
             ? "subscription"
             : null;
-    if (kind == null && fields.isIncome == false && fields.title.isNotEmpty) {
+    final title = cleanSuggestionTitle(fields.title, isIncome: fields.isIncome);
+    if (kind == null && fields.isIncome == false) {
       // No recurring wording, but the same payee was paid a similar amount at a regular
       // interval before: suggest a subscription. Not if one is already set up.
-      final past = await db.getTransactionsNamed(fields.title,
+      final past = await db.getTransactionsNamed(title,
           after: row.dateReceived.subtract(const Duration(days: 400)));
       final alreadyRepeats = past.any((t) =>
           t.type == TransactionSpecialType.subscription ||
@@ -225,10 +334,14 @@ Future<int> readWaitingSuggestions(
       status: PaymentSuggestionStatus.pending,
       amount: Value(fields.amount),
       isIncome: fields.isIncome,
-      title: Value(fields.title),
+      title: Value(title),
       merchant: Value(fields.merchant),
       categoryFk: Value(fields.categoryFk),
-      walletFk: Value(fields.walletFk ?? learnedWallet ?? defaultWalletPk),
+      // A card's own digits in the message beat the model's guess
+      walletFk: Value(walletForCardDigits(fields.accountHint, cardEndings) ??
+          fields.walletFk ??
+          learnedWallet ??
+          defaultWalletPk),
       accountHint: Value(fields.accountHint),
       currency: Value(fields.currency),
       referenceId: Value(reference),
@@ -290,7 +403,13 @@ String suggestionRequest(PaymentSuggestion message, SuggestionContext context) =
       ],
       "accounts": [
         for (final w in context.wallets)
-          {"id": w.walletPk, "name": w.name, "currency": w.currency}
+          {
+            "id": w.walletPk,
+            "name": w.name,
+            "currency": w.currency,
+            if (w.walletType == "creditCard") "type": "credit card",
+            if (w.cardLast4 != null) "card_ending": w.cardLast4,
+          }
       ],
       "examples": [
         for (final e in context.examples)
