@@ -232,6 +232,31 @@ void main() {
     expect(again.rawText, isNull);
   });
 
+  test("a bad second reading never takes a suggestion away", () async {
+    await queuePaymentMessage(db, _message("1", _sms));
+    await queuePaymentMessage(
+        db,
+        _message("2", _sms.replaceAll("434312345678", "999912345678"),
+            later: const Duration(hours: 2)));
+    await read((m, c) async => _reply());
+    final texts = {"1": _sms, "2": _sms.replaceAll("434312345678", "999912345678")};
+    expect(await requeueSuggestions(db, "sms", texts), 2);
+    var call = 0;
+    for (var i = 0; i < 5; i++)
+      await read((m, c) async =>
+          call++ % 2 == 0 ? "no json here" : jsonEncode({"is_payment": false}));
+    final pending = await rows(PaymentSuggestionStatus.pending);
+    expect(pending.length, 2);
+    expect(pending.every((s) => s.amount == 450 && s.title == "Swiggy"), isTrue);
+    expect(await rows(PaymentSuggestionStatus.failed), isEmpty);
+    expect(await rows(PaymentSuggestionStatus.notPayment), isEmpty);
+    // A message that was given up on can be read again too
+    final first = pending.first;
+    await db.createOrUpdatePaymentSuggestion(first.copyWith(
+        status: PaymentSuggestionStatus.failed, amount: const Value(null)));
+    expect(await requeueSuggestions(db, "sms", texts), 2);
+  });
+
   test("adding a suggestion saves the transaction and marks it accepted",
       () async {
     await queuePaymentMessage(db, _message("1", _sms));

@@ -72,10 +72,11 @@ Future<void> readAllPaymentSuggestions() async {
 /// Sends the SMS suggestions still waiting for a decision through the AI again.
 /// Returns how many were queued; messages deleted from the phone are left alone.
 Future<int> rereadSmsSuggestions() async {
-  final pending = await database.getPaymentSuggestions(
-      status: PaymentSuggestionStatus.pending);
-  if (pending.isEmpty) return 0;
-  final oldest = pending.last.dateReceived.millisecondsSinceEpoch - 1;
+  final again = (await database.getPaymentSuggestions())
+      .where((row) => row.source == "sms" && canReadAgain(row))
+      .toList();
+  if (again.isEmpty) return 0;
+  final oldest = again.last.dateReceived.millisecondsSinceEpoch - 1;
   final messages = await Telephony.instance.getInboxSms(
     columns: [SmsColumn.ID, SmsColumn.BODY, SmsColumn.DATE],
     filter: SmsFilter.where(SmsColumn.DATE).greaterThan(oldest.toString()),

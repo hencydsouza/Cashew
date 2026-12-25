@@ -54,11 +54,12 @@ Future<bool> queuePaymentMessage(
 Future<int> requeueSuggestions(
     FinanceDatabase db, String source, Map<String, String> textById) async {
   int queued = 0;
-  for (final row in await db.getPaymentSuggestions(
-      status: PaymentSuggestionStatus.pending)) {
+  for (final row in await db.getPaymentSuggestions()) {
     final text = textById[row.sourceMessageId];
-    if (row.source != source || text == null || !looksLikePayment(text))
-      continue;
+    if (!canReadAgain(row) ||
+        row.source != source ||
+        text == null ||
+        !looksLikePayment(text)) continue;
     await db.createOrUpdatePaymentSuggestion(row.copyWith(
         status: PaymentSuggestionStatus.waiting,
         rawText: Value(text),
@@ -67,6 +68,13 @@ Future<int> requeueSuggestions(
   }
   return queued;
 }
+
+/// Undecided suggestions, messages the AI gave up on, and suggestions a second reading
+/// turned into "not a payment" can be read again. Decisions the user made cannot.
+bool canReadAgain(PaymentSuggestion row) =>
+    row.status == PaymentSuggestionStatus.pending ||
+    row.status == PaymentSuggestionStatus.failed ||
+    (row.status == PaymentSuggestionStatus.notPayment && row.amount != null);
 
 /// Records what the user finally chose, which is what later suggestions learn from.
 Future<void> markSuggestionAccepted(
@@ -184,10 +192,14 @@ Future<int> readWaitingSuggestions(
   AiException? rejection;
   Future<void> countAttempt(PaymentSuggestion row) {
     final attempts = row.attempts + 1;
+    // A row with an amount was already a suggestion and is only being read again:
+    // a bad second reading must not take it away, so it goes back as it was.
     return db.createOrUpdatePaymentSuggestion(attempts >= maxAttempts
         ? row.copyWith(
             attempts: attempts,
-            status: PaymentSuggestionStatus.failed,
+            status: row.amount != null
+                ? PaymentSuggestionStatus.pending
+                : PaymentSuggestionStatus.failed,
             rawText: const Value(null))
         : row.copyWith(attempts: attempts));
   }
@@ -222,7 +234,10 @@ Future<int> readWaitingSuggestions(
     }
     answered++;
     if (!fields.isPayment) {
-      await finish(row.copyWith(status: PaymentSuggestionStatus.notPayment));
+      await finish(row.copyWith(
+          status: row.amount != null
+              ? PaymentSuggestionStatus.pending // read again: keep it, see countAttempt
+              : PaymentSuggestionStatus.notPayment));
       continue;
     }
 
